@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { FormEvent } from "react";
 
 type PageKey =
   | "overview"
@@ -212,6 +213,7 @@ const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     fields: [
       { key: "customer", label: "Customer", placeholder: "Full name" },
       { key: "vehicle", label: "Vehicle", placeholder: "Vehicle model" },
+      { key: "date", label: "Date & time", placeholder: "e.g. Nov 29, 1:30 PM" },
       { key: "advisor", label: "Advisor", placeholder: "Team member" },
       { key: "contact", label: "Contact", placeholder: "Email or phone" },
     ],
@@ -273,13 +275,6 @@ const initialRows: Partial<Record<PageKey, DataRow[]>> = {
   ],
 };
 
-const dashboardActivity = [
-  { initials: "TK", title: "Test drive confirmed", subtitle: "Taylor Kim · RAV4 Hybrid XSE", time: "12 min ago", color: "coral" },
-  { initials: "JR", title: "Vehicle price updated", subtitle: "Jordan Ramirez · Camry XLE", time: "48 min ago", color: "blue" },
-  { initials: "ME", title: "New customer added", subtitle: "Morgan Ellis · Sophia Nguyen", time: "1 hr ago", color: "green" },
-  { initials: "JR", title: "Sale marked complete", subtitle: "Jordan Ramirez · SO-10839", time: "2 hrs ago", color: "violet" },
-];
-
 const salesBars = [
   { month: "Jun", value: 42 },
   { month: "Jul", value: 58 },
@@ -293,19 +288,64 @@ function getStoredRows(): Partial<Record<PageKey, DataRow[]>> {
   try {
     const stored = window.localStorage.getItem("toyota-dealership-rows");
     if (stored) return JSON.parse(stored) as Partial<Record<PageKey, DataRow[]>>;
-  } catch {
-    window.localStorage.removeItem("toyota-dealership-rows");
+  } catch (error) {
+    console.error("Could not load saved dealership records.", error);
   }
   return initialRows;
 }
 
-function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
+let cachedRows: Partial<Record<PageKey, DataRow[]>> | null = null;
+const rowSubscribers = new Set<() => void>();
+
+function getRowsSnapshot() {
+  if (typeof window === "undefined") return initialRows;
+  if (!cachedRows) cachedRows = getStoredRows();
+  return cachedRows;
+}
+
+function subscribeToRows(listener: () => void) {
+  rowSubscribers.add(listener);
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === "toyota-dealership-rows") {
+      cachedRows = null;
+      listener();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    rowSubscribers.delete(listener);
+    window.removeEventListener("storage", handleStorage);
+  };
+}
+
+function updateRows(updater: (current: Partial<Record<PageKey, DataRow[]>>) => Partial<Record<PageKey, DataRow[]>>) {
+  const next = updater(getRowsSnapshot());
+  window.localStorage.setItem("toyota-dealership-rows", JSON.stringify(next));
+  cachedRows = next;
+  rowSubscribers.forEach((listener) => listener());
+}
+
+function Dashboard({
+  userName,
+  onNavigate,
+  onExportInventory,
+  recentActivity,
+}: {
+  userName: string;
+  onNavigate: (page: PageKey) => void;
+  onExportInventory: () => void;
+  recentActivity: DataRow[];
+}) {
+  const [inventoryOptionsOpen, setInventoryOptionsOpen] = useState(false);
+  const [salesPeriod, setSalesPeriod] = useState("Last 6 months");
+  const chartBars = salesPeriod === "Last 3 months" ? salesBars.slice(-3) : salesBars;
+
   return (
     <div className="dashboard-content">
       <section className="welcome-row">
         <div>
           <p className="eyebrow">FRIDAY, NOVEMBER 28, 2025</p>
-          <h1>Good morning, Jordan</h1>
+          <h1>Good morning, {userName}</h1>
           <p className="welcome-copy">Here&apos;s what&apos;s happening at your dealership today.</p>
         </div>
         <button className="button button-outline" onClick={() => onNavigate("reports")}>
@@ -345,15 +385,21 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
         <article className="panel sales-panel">
           <div className="panel-heading">
             <div><h2>Sales overview</h2><p>Monthly performance at a glance</p></div>
-            <button className="select-button" aria-label="Selected period: last 6 months">Last 6 months <span>⌄</span></button>
+            <label className="select-control">
+              <select className="select-button" aria-label="Sales chart period" value={salesPeriod} onChange={(event) => setSalesPeriod(event.target.value)}>
+                <option>Last 6 months</option>
+                <option>Last 3 months</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </label>
           </div>
           <div className="chart-summary"><strong>$1,240,850</strong><span className="metric-change">+6.8%</span><span className="muted">vs. previous period</span></div>
-          <div className="bar-chart" role="img" aria-label="Sales from June to November, increasing overall">
+          <div className="bar-chart" role="img" aria-label={`Sales from ${chartBars[0].month} to ${chartBars[chartBars.length - 1].month}`}>
             <div className="chart-scale"><span>$250k</span><span>$180k</span><span>$110k</span><span>$40k</span></div>
             <div className="chart-plot">
               <div className="chart-grid-lines"><i /><i /><i /><i /></div>
-              <div className="bar-list">
-                {salesBars.map((bar) => (
+              <div className="bar-list" style={{ gridTemplateColumns: `repeat(${chartBars.length}, minmax(0, 1fr))` }}>
+                {chartBars.map((bar) => (
                   <div className="bar-column" key={bar.month}>
                     <span className="bar-value" style={{ height: `${bar.value}%` }} />
                     <span className="bar-month">{bar.month}</span>
@@ -367,7 +413,22 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
         <article className="panel inventory-panel">
           <div className="panel-heading">
             <div><h2>Inventory snapshot</h2><p>Available units by model</p></div>
-            <button className="icon-button" aria-label="More inventory options">···</button>
+            <div className="inventory-options">
+              <button
+                className="icon-button"
+                aria-label="More inventory options"
+                aria-expanded={inventoryOptionsOpen}
+                onClick={() => setInventoryOptionsOpen((open) => !open)}
+              >
+                ···
+              </button>
+              {inventoryOptionsOpen && (
+                <div className="inventory-options-menu">
+                  <button onClick={() => { onNavigate("vehicles"); setInventoryOptionsOpen(false); }}>View vehicles</button>
+                  <button onClick={() => { onExportInventory(); setInventoryOptionsOpen(false); }}>Export vehicles</button>
+                </div>
+              )}
+            </div>
           </div>
           <div className="inventory-total"><strong>128</strong><span>total vehicles</span></div>
           <div className="inventory-list">
@@ -387,13 +448,19 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
             <button className="text-link" onClick={() => onNavigate("activity")}>View all <span>→</span></button>
           </div>
           <div className="activity-list">
-            {dashboardActivity.map((item) => (
-              <div className="activity-row" key={item.title}>
-                <span className={`avatar avatar-${item.color}`}>{item.initials}</span>
-                <div className="activity-details"><strong>{item.title}</strong><span>{item.subtitle}</span></div>
-                <time>{item.time}</time>
+            {recentActivity.slice(0, 4).map((item, index) => {
+              const user = item.user ?? "Workspace";
+              const initials = user.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
+              const displayTime = item.date === "Today" ? item.time : item.date;
+              return (
+              <div className="activity-row" key={item.id}>
+                <span className={`avatar avatar-${["coral", "blue", "green", "violet"][index % 4]}`}>{initials}</span>
+                <div className="activity-details"><strong>{item.action}</strong><span>{user} · {item.area}</span></div>
+                <time>{displayTime}</time>
               </div>
-            ))}
+              );
+            })}
+            {recentActivity.length === 0 && <div className="empty-table">No activity recorded yet.</div>}
           </div>
         </article>
         <article className="panel schedule-panel">
@@ -472,7 +539,12 @@ function RecordTable({
         <thead><tr>{config.columns.map((column) => <th key={column.key}>{column.label}</th>)}<th className="action-heading"><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} onClick={() => onEdit(row)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") onEdit(row); }}>
+            <tr key={row.id} onClick={() => onEdit(row)} tabIndex={0} onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onEdit(row);
+              }
+            }}>
               {config.columns.map((column, index) => (
                 <td key={column.key}>
                   {column.key === config.statusKey
@@ -513,11 +585,25 @@ function RecordDialog({
   onClose: () => void;
   onSave: (values: Record<string, string>, status: string) => void;
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(config.fields.map((field) => [field.key, row?.[field.key] ?? ""])),
   );
   const [status, setStatus] = useState(row?.[config.statusKey ?? ""] ?? config.statuses?.[0] ?? "");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.querySelector<HTMLElement>("input, select, button")?.focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -530,7 +616,7 @@ function RecordDialog({
 
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <section ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <div className="dialog-heading">
           <div><p className="eyebrow">{row ? "RECORD DETAILS" : "NEW RECORD"}</p><h2 id="dialog-title">{row ? "Edit record" : config.actionLabel}</h2></div>
           <button className="icon-button dialog-close" onClick={onClose} aria-label="Close dialog">×</button>
@@ -555,8 +641,7 @@ function RecordDialog({
 
 export default function Home() {
   const [activePage, setActivePage] = useState<PageKey>("overview");
-  const [rows, setRows] = useState<Partial<Record<PageKey, DataRow[]>>>(initialRows);
-  const [isReady, setIsReady] = useState(false);
+  const rows = useSyncExternalStore(subscribeToRows, getRowsSnapshot, () => initialRows);
   const [signedIn, setSignedIn] = useState(true);
   const [userName, setUserName] = useState("Jordan");
   const [search, setSearch] = useState("");
@@ -565,15 +650,9 @@ export default function Home() {
   const [editingRow, setEditingRow] = useState<DataRow | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    setRows(getStoredRows());
-    setIsReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (isReady) window.localStorage.setItem("toyota-dealership-rows", JSON.stringify(rows));
-  }, [isReady, rows]);
+  const [tablePage, setTablePage] = useState(1);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const pageSize = 5;
 
   useEffect(() => {
     if (!notice) return;
@@ -581,18 +660,37 @@ export default function Home() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
+  useEffect(() => {
+    function handleSearchShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleSearchShortcut);
+    return () => window.removeEventListener("keydown", handleSearchShortcut);
+  }, []);
+
   const config = pageConfig[activePage];
   const currentRows = rows[activePage] ?? [];
-  const visibleRows = useMemo(() => currentRows.filter((row) => {
+  const visibleRows = currentRows.filter((row) => {
     const matchesSearch = Object.values(row).join(" ").toLowerCase().includes(search.trim().toLowerCase());
     const matchesStatus = statusFilter === "All statuses" || !config?.statusKey || row[config.statusKey] === statusFilter;
     return matchesSearch && matchesStatus;
-  }), [config?.statusKey, currentRows, search, statusFilter]);
+  });
+  const pageCount = Math.max(1, Math.ceil(visibleRows.length / pageSize));
+  const pageRows = visibleRows.slice((tablePage - 1) * pageSize, tablePage * pageSize);
+  const firstVisibleRow = visibleRows.length === 0 ? 0 : (tablePage - 1) * pageSize + 1;
+  const lastVisibleRow = Math.min(tablePage * pageSize, visibleRows.length);
+  const profileName = userName === "Jordan" ? "Jordan Ramirez" : userName;
+  const profileInitials = userName === "Jordan" ? "JR" : userName.slice(0, 2).toUpperCase();
 
   function navigate(page: PageKey) {
     setActivePage(page);
     setSearch("");
     setStatusFilter("All statuses");
+    setTablePage(1);
     setSidebarOpen(false);
   }
 
@@ -606,8 +704,26 @@ export default function Home() {
     link.href = url;
     link.download = `${activePage}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice("Your CSV export is ready.");
+  }
+
+  function exportInventory() {
+    const inventoryConfig = pageConfig.vehicles;
+    if (!inventoryConfig) return;
+    const csvRows = [
+      inventoryConfig.columns.map((column) => column.label),
+      ...(rows.vehicles ?? []).map((row) => inventoryConfig.columns.map((column) => row[column.key] ?? "")),
+    ];
+    const csv = csvRows.map((line) => line.map((value) => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "vehicles.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice("Your vehicle export is ready.");
   }
 
   function saveRecord(values: Record<string, string>, status: string) {
@@ -617,14 +733,33 @@ export default function Home() {
       ...(editingRow ?? { id: `${activePage}-${Date.now()}` }),
       ...values,
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
-      ...(config.dateKey && !editingRow ? { [config.dateKey]: now } : {}),
+      ...(config.dateKey && !editingRow && !values[config.dateKey] ? { [config.dateKey]: now } : {}),
     };
-    setRows((current) => ({
-      ...current,
-      [activePage]: editingRow
-        ? (current[activePage] ?? []).map((item) => item.id === editingRow.id ? updated : item)
-        : [updated, ...(current[activePage] ?? [])],
-    }));
+    const activityEntry: DataRow = {
+      id: `activity-${Date.now()}`,
+      action: `${editingRow ? "Updated" : "Added"} ${config.title.toLowerCase()}`,
+      user: profileName,
+      area: config.title,
+      date: "Today",
+      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      status: "Complete",
+    };
+    try {
+      updateRows((current) => {
+        const next = {
+          ...current,
+          [activePage]: editingRow
+            ? (current[activePage] ?? []).map((item) => item.id === editingRow.id ? updated : item)
+            : [updated, ...(current[activePage] ?? [])],
+        };
+        if (activePage !== "activity") next.activity = [activityEntry, ...(current.activity ?? [])];
+        return next;
+      });
+    } catch (error) {
+      console.error("Could not save dealership record.", error);
+      setNotice("Your changes could not be saved in this browser.");
+      return;
+    }
     setDialogOpen(false);
     setEditingRow(null);
     setNotice(editingRow ? "Record updated." : "Record added.");
@@ -658,10 +793,10 @@ export default function Home() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="help-card"><span className="help-icon">?</span><div><strong>Need a hand?</strong><span>Visit the help center</span></div><span className="help-arrow">↗</span></div>
+          <button className="help-card" onClick={() => setNotice("For workspace help, contact your dealership administrator.")}><span className="help-icon">?</span><div><strong>Need a hand?</strong><span>Visit the help center</span></div><span className="help-arrow">↗</span></button>
           <button className="profile-button" onClick={() => setSignedIn(false)}>
-            <span className="profile-avatar">{userName.slice(0, 1).toUpperCase()}R</span>
-            <span className="profile-info"><strong>{userName} Ramirez</strong><small>Administrator</small></span>
+            <span className="profile-avatar">{profileInitials}</span>
+            <span className="profile-info"><strong>{profileName}</strong><small>Administrator</small></span>
             <span className="profile-menu">···</span>
           </button>
         </div>
@@ -672,16 +807,16 @@ export default function Home() {
           <button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button>
           <div className="breadcrumbs"><span>North District</span><span className="crumb-slash">/</span><strong>{activePage === "overview" ? "Overview" : config?.title}</strong></div>
           <div className="topbar-actions">
-            <label className="global-search"><span aria-hidden="true">⌕</span><input aria-label="Search current page" placeholder="Search anything..." value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>⌘ K</kbd></label>
+            <label className="global-search"><span aria-hidden="true">⌕</span><input ref={searchRef} aria-label="Search current page" placeholder="Search anything..." value={search} onChange={(event) => { setSearch(event.target.value); setTablePage(1); }} /><kbd>⌘ K</kbd></label>
             <button className="top-icon-button" aria-label="Help" onClick={() => setNotice("Help center is available through your administrator.")}>?</button>
             <button className="notification-button" aria-label="Notifications, 2 unread" onClick={() => setNotice("You have 2 unread notifications.")}>♧<span /></button>
-            <button className="top-profile" aria-label={`Signed in as ${userName}`} onClick={() => setSignedIn(false)}>{userName.slice(0, 1).toUpperCase()}R</button>
+            <button className="top-profile" aria-label={`Signed in as ${userName}`} onClick={() => setSignedIn(false)}>{profileInitials}</button>
           </div>
         </header>
 
         <div className="content-area">
           {activePage === "overview" ? (
-            <Dashboard onNavigate={navigate} />
+            <Dashboard userName={userName} onNavigate={navigate} onExportInventory={exportInventory} recentActivity={rows.activity ?? []} />
           ) : config ? (
             <section className="records-page">
               <div className="records-heading">
@@ -689,24 +824,31 @@ export default function Home() {
                 {config.actionLabel && <button className="button button-primary" onClick={() => { setEditingRow(null); setDialogOpen(true); }}><span className="plus-mark">+</span>{config.actionLabel}</button>}
               </div>
               {activePage === "reports" ? (
-                <Reports rows={rows} onNavigate={navigate} />
+                <Reports onNavigate={navigate} />
               ) : (
                 <div className="records-panel">
                   <div className="records-toolbar">
-                    <div className="record-count">{visibleRows.length} records <span>·</span> Updated just now</div>
+                    <div className="record-count">{visibleRows.length} records</div>
                     <div className="table-tools">
-                      <label className="table-search"><span>⌕</span><input aria-label={`Search ${config.title}`} placeholder="Search records" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-                      {config.statusKey && <select className="filter-select" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{config.statuses?.map((status) => <option key={status}>{status}</option>)}</select>}
+                      <label className="table-search"><span>⌕</span><input aria-label={`Search ${config.title}`} placeholder="Search records" value={search} onChange={(event) => { setSearch(event.target.value); setTablePage(1); }} /></label>
+                      {config.statusKey && <select className="filter-select" aria-label="Filter by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setTablePage(1); }}><option>All statuses</option>{config.statuses?.map((status) => <option key={status}>{status}</option>)}</select>}
                       <button className="button button-outline export-button" onClick={exportRows}><span>↓</span> Export</button>
                     </div>
                   </div>
-                  <RecordTable config={config} rows={visibleRows} onEdit={(row) => { setEditingRow(row); setDialogOpen(true); }} />
-                  <div className="table-footer"><span>Showing {visibleRows.length} of {currentRows.length} records</span><div><button disabled aria-label="Previous page">‹</button><span className="page-number">1</span><button disabled aria-label="Next page">›</button></div></div>
+                  <RecordTable config={config} rows={pageRows} onEdit={(row) => { setEditingRow(row); setDialogOpen(true); }} />
+                  <div className="table-footer">
+                    <span>Showing {firstVisibleRow}–{lastVisibleRow} of {visibleRows.length} matching records</span>
+                    <div>
+                      <button disabled={tablePage <= 1} aria-label="Previous page" onClick={() => setTablePage((page) => Math.max(1, page - 1))}>‹</button>
+                      <span className="page-number" aria-live="polite">{tablePage} / {pageCount}</span>
+                      <button disabled={tablePage >= pageCount} aria-label="Next page" onClick={() => setTablePage((page) => Math.min(pageCount, page + 1))}>›</button>
+                    </div>
+                  </div>
                 </div>
               )}
             </section>
           ) : null}
-          <footer className="page-footer"><span>© 2025 Toyota Dealership Management</span><span><a href="mailto:support@toyota.example">Support</a><a href="#privacy" onClick={(event) => { event.preventDefault(); setNotice("Privacy information is managed by your dealership.") }}>Privacy</a><span>Demo workspace</span></span></footer>
+          <footer className="page-footer"><span>© 2025 Toyota Dealership Management</span><span><button className="footer-action" onClick={() => setNotice("For workspace help, contact your dealership administrator.")}>Support</button><button className="footer-action" onClick={() => setNotice("Privacy information is managed by your dealership.")}>Privacy</button><span>Demo workspace</span></span></footer>
         </div>
       </section>
 
@@ -716,25 +858,15 @@ export default function Home() {
   );
 }
 
-function Reports({
-  rows,
-  onNavigate,
-}: {
-  rows: Partial<Record<PageKey, DataRow[]>>;
-  onNavigate: (page: PageKey) => void;
-}) {
-  const vehicleCount = rows.vehicles?.length ?? 0;
-  const customerCount = rows.customers?.length ?? 0;
-  const saleCount = rows.sales?.length ?? 0;
-
+function Reports({ onNavigate }: { onNavigate: (page: PageKey) => void }) {
   return (
     <div className="reports-content">
-      <div className="report-period"><span>Reporting period</span><button className="select-button">November 2025 <span>⌄</span></button></div>
+      <div className="report-period"><span>Reporting period</span><span className="period-label">November 2025</span></div>
       <div className="report-stat-grid">
         <article className="report-stat"><span>Total sales</span><strong>$1,240,850</strong><small className="metric-change">+6.8% from October</small></article>
-        <article className="report-stat"><span>Vehicles sold</span><strong>{saleCount + 37}</strong><small className="metric-change">+12.5% from October</small></article>
-        <article className="report-stat"><span>Active customers</span><strong>{customerCount + 183}</strong><small className="metric-change">+8.2% from October</small></article>
-        <article className="report-stat"><span>Vehicles listed</span><strong>{vehicleCount + 122}</strong><small className="metric-change">+4.1% from October</small></article>
+        <article className="report-stat"><span>Vehicles sold</span><strong>42</strong><small className="metric-change">+12.5% from October</small></article>
+        <article className="report-stat"><span>Active customers</span><strong>188</strong><small className="metric-change">+8.2% from October</small></article>
+        <article className="report-stat"><span>Vehicles listed</span><strong>128</strong><small className="metric-change">+4.1% from October</small></article>
       </div>
       <div className="report-panels">
         <article className="panel report-chart">

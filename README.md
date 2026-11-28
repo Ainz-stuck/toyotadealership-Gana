@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Toyota Dealership
 
-## Getting Started
+A Next.js and TypeScript Toyota dealership app styled with global CSS.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) for dealership management or [http://localhost:3000/customer](http://localhost:3000/customer) for the customer portal.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Features
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Dealership management screens for inventory, customers, transactions, staff, reports, activity, and test drives
+- Customer portal screens for account access, vehicles, saved vehicles, test drives, inquiries, notifications, support, and profile management
+- Management search, filters, record editing, and CSV export
+- Customer portal navigation, account recovery, profile settings, and inquiry/test-drive flows
+- Customer records and management changes stored in the browser for the demo
 
-## Learn More
+The current app is a frontend prototype. Customer demo credentials exist only in the current page session; saved customer records and management data use browser storage. Nothing is connected to a dealership API or authentication provider, so do not use real passwords or sensitive customer information.
 
-To learn more about Next.js, take a look at the following resources:
+## Validation
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```
