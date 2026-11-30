@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { DataRow, PageKey } from "../../_lib/dealership";
-import { salesBars } from "../../_lib/dealership";
-
-const comparisonBars = [48, 64, 54, 72, 66, 92];
+import { formatMoney, parseAmount } from "../../_lib/format";
+import { buildSalesSeries } from "../../_lib/sales-series";
 
 export default function Reports({
   onNavigate,
@@ -17,7 +16,7 @@ export default function Reports({
 }) {
   const [period, setPeriod] = useState("Last 6 months");
   const completedSales = salesRows.filter((sale) => sale.status === "Completed");
-  const revenue = completedSales.reduce((total, sale) => total + amountValue(sale.amount), 0);
+  const revenue = completedSales.reduce((total, sale) => total + parseAmount(sale.amount), 0);
   const averageSale = completedSales.length ? Math.round(revenue / completedSales.length) : 0;
   const modelTotals = salesRows.reduce<Record<string, number>>((totals, sale) => {
     const model = sale.vehicle?.split(" ")[0] || "Other";
@@ -26,8 +25,7 @@ export default function Reports({
   }, {});
   const topModels = Object.entries(modelTotals).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const maxModelSales = Math.max(1, ...topModels.map(([, count]) => count));
-  const selectedMonths = period === "Last 3 months" ? salesBars.slice(-3) : salesBars;
-  const selectedComparison = period === "Last 3 months" ? comparisonBars.slice(-3) : comparisonBars;
+  const series = useMemo(() => buildSalesSeries(salesRows, period === "Last 3 months" ? 3 : 6), [salesRows, period]);
 
   return (
     <div className="reports-content">
@@ -71,11 +69,11 @@ export default function Reports({
             </div>
           </div>
           <div className="report-comparison-chart" role="img" aria-label="Monthly sales comparison">
-            {selectedMonths.map((bar, index) => (
+            {series.map((bar) => (
               <div className="report-comparison-month" key={bar.month}>
                 <div className="report-comparison-bars">
-                  <i className="sales-bar-previous" style={{ height: `${selectedComparison[index]}%` }} />
-                  <i className="sales-bar-current" style={{ height: `${bar.value}%` }} />
+                  <i className="sales-bar-previous" style={{ height: `${bar.previous}%` }} />
+                  <i className="sales-bar-current" style={{ height: `${bar.current}%` }} />
                 </div>
                 <span>{bar.month}</span>
               </div>
@@ -136,16 +134,4 @@ export default function Reports({
       </section>
     </div>
   );
-}
-
-function amountValue(value = "") {
-  return Number(value.replace(/[^\d.]/g, "")) || 0;
-}
-
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
 }

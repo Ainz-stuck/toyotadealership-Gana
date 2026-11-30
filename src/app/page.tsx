@@ -8,19 +8,23 @@ import { RecordDialog, RecordInsights, RecordSummary, RecordTable } from "./_com
 import Reports from "./_components/dealership/Reports";
 import {
   getRowsSnapshot,
-  initialRows,
+  getServerRows,
   navigation,
   pageConfig,
   subscribeToRows,
   updateRows,
 } from "./_lib/dealership-data";
 import type { DataRow, PageKey } from "./_lib/dealership";
+import { live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
 
 export default function Home() {
   const [activePage, setActivePage] = useState<PageKey>("overview");
-  const rows = useSyncExternalStore(subscribeToRows, getRowsSnapshot, () => initialRows);
-  const [signedIn, setSignedIn] = useState(true);
-  const [userName, setUserName] = useState("Jordan");
+  const rows = useSyncExternalStore(subscribeToRows, getRowsSnapshot, getServerRows);
+  // Live (Supabase) mode requires a real staff sign-in; demo mode skips it.
+  const [signedIn, setSignedIn] = useState(!live);
+  const [ready, setReady] = useState(!live);
+  const [userName, setUserName] = useState(live ? "" : "Demo user");
+  const [userRole, setUserRole] = useState(live ? "" : "Demo user");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -30,6 +34,20 @@ export default function Home() {
   const [tablePage, setTablePage] = useState(1);
   const searchRef = useRef<HTMLInputElement>(null);
   const pageSize = 5;
+
+  useEffect(() => {
+    if (!live) return;
+    restoreStaff()
+      .then((staff) => {
+        if (staff) {
+          setUserName(staff.name);
+          setUserRole(staff.role);
+          setSignedIn(true);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setReady(true));
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -62,8 +80,10 @@ export default function Home() {
   const pageRows = visibleRows.slice((tablePage - 1) * pageSize, tablePage * pageSize);
   const firstVisibleRow = visibleRows.length === 0 ? 0 : (tablePage - 1) * pageSize + 1;
   const lastVisibleRow = Math.min(tablePage * pageSize, visibleRows.length);
-  const profileName = userName === "Jordan" ? "Jordan Ramirez" : userName;
-  const profileInitials = userName === "Jordan" ? "JR" : userName.slice(0, 2).toUpperCase();
+  const profileName = userName;
+  const profileInitials =
+    userName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const pendingTestDrives = (rows["test-drives"] ?? []).filter((r) => r.status === "Scheduled").length;
 
   function navigate(page: PageKey) {
     setActivePage(page);
@@ -116,8 +136,24 @@ export default function Home() {
     setNotice("Your vehicle export is ready.");
   }
 
-  function saveRecord(values: Record<string, string>, status: string) {
+  async function saveRecord(values: Record<string, string>, status: string) {
     if (!config) return;
+    if (live) {
+      try {
+        await saveRow(
+          activePage,
+          { ...(editingRow ?? { id: "" }), ...values, ...(config.statusKey ? { [config.statusKey]: status } : {}) },
+          !editingRow,
+        );
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not save this record.");
+        return;
+      }
+      setDialogOpen(false);
+      setEditingRow(null);
+      setNotice(editingRow ? "Record updated." : "Record added.");
+      return;
+    }
     const now = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     const updated: DataRow = {
       ...(editingRow ?? { id: `${activePage}-${Date.now()}` }),
@@ -155,13 +191,16 @@ export default function Home() {
     setNotice(editingRow ? "Record updated." : "Record added.");
   }
 
+  if (!ready) return null;
+
   if (!signedIn) {
     return (
       <Login
-        onLogin={(name) => {
-          setUserName(name);
+        onLogin={(user) => {
+          setUserName(user.name);
+          setUserRole(user.role);
           setSignedIn(true);
-          setNotice(`Welcome, ${name}.`);
+          setNotice(`Welcome, ${user.name}.`);
         }}
       />
     );
@@ -245,19 +284,22 @@ export default function Home() {
             </label>
             <button
               className="notification-button"
-              aria-label="Notifications, 2 unread"
-              onClick={() => setNotice("You have 2 unread notifications.")}
+              aria-label={`Notifications, ${pendingTestDrives} test drive requests awaiting confirmation`}
+              onClick={() => setNotice(pendingTestDrives ? `${pendingTestDrives} test drive request${pendingTestDrives > 1 ? "s" : ""} awaiting confirmation.` : "No new notifications.")}
             >
               <NavigationIcon name="bell" />
-              <span />
+              {pendingTestDrives > 0 && <span />}
             </button>
             <button
               className="top-profile"
               aria-label={`Signed in as ${profileName}; select to sign out`}
-              onClick={() => setSignedIn(false)}
+              onClick={async () => {
+                if (live) await signOutStaff();
+                setSignedIn(false);
+              }}
             >
               <span className="top-profile-avatar">{profileInitials}</span>
-              <span className="top-profile-info"><strong>{profileName}</strong><small>Administrator</small></span>
+              <span className="top-profile-info"><strong>{profileName}</strong><small>{userRole}</small></span>
             </button>
           </div>
         </header>
@@ -267,6 +309,10 @@ export default function Home() {
             <Dashboard
               onNavigate={navigate}
               onExportInventory={exportInventory}
+              userName={userName}
+              vehicleCount={rows.vehicles?.length ?? 0}
+              customerCount={rows.customers?.length ?? 0}
+              staffCount={rows.staff?.length ?? 0}
               recentActivity={rows.activity ?? []}
               recentSales={rows.sales ?? []}
               inventoryRows={rows.units ?? []}
@@ -279,7 +325,7 @@ export default function Home() {
                   <h1>{config.title}</h1>
                   <p>{config.description}</p>
                 </div>
-                {config.actionLabel && (
+                {config.actionLabel && !(live && activePage === "activity") && (
                   <button
                     className="button button-primary"
                     onClick={() => {

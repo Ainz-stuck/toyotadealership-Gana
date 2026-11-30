@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
 import NavigationIcon from "./NavigationIcon";
+import { formatMoney } from "../../_lib/format";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
   if (!config.summaryStats?.length) return null;
@@ -25,17 +26,17 @@ function summaryValue(config: PageConfig, label: string, rows: DataRow[]) {
     rows.filter((row) => row[config.statusKey ?? "status"]?.toLowerCase() === status.toLowerCase()).length;
 
   if (config.title === "Vehicles") {
-    if (label === "Total vehicles") return "128";
+    if (label === "Total vehicles") return String(rows.length);
     return String(countStatus(label));
   }
   if (config.title === "Units inventory") {
-    if (label === "Total units") return "128";
+    if (label === "Total units") return String(rows.reduce((total, row) => total + numericValue(row.available) + numericValue(row.reserved), 0));
     if (label === "Available units") return String(rows.reduce((total, row) => total + numericValue(row.available), 0));
     if (label === "Reserved units") return String(rows.reduce((total, row) => total + numericValue(row.reserved), 0));
     return String(countStatus(label));
   }
   if (config.title === "Customers") {
-    if (label === "Total customers") return "642";
+    if (label === "Total customers") return String(rows.length);
     return String(countStatus(label));
   }
   if (config.title === "Sales & transactions") {
@@ -65,14 +66,6 @@ function summaryValue(config: PageConfig, label: string, rows: DataRow[]) {
     return String(countStatus(label));
   }
   return String(rows.length);
-}
-
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
 }
 
 export function RecordInsights({

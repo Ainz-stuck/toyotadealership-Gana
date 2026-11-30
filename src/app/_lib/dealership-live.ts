@@ -4,6 +4,7 @@ import {
   type RealtimeChannel,
 } from "@supabase/supabase-js";
 import type { DataRow, PageKey } from "./dealership";
+import { formatMoney } from "./format";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
 type R = Record<string, any>;
@@ -21,7 +22,6 @@ const sb: SupabaseClient | null = url && key ? createClient(url, key) : null;
 export const live = sb !== null;
 
 // ---------- formatting helpers (DB values <-> the strings the UI uses) ----------
-const CURRENCY = "$"; // change to "₱" if the dealership uses pesos
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -34,11 +34,7 @@ const fmt = (s?: string | null) =>
         year: "numeric",
       })
     : "—";
-const money = (n: unknown) =>
-  n == null
-    ? "—"
-    : CURRENCY +
-      Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const money = (n: unknown) => (n == null ? "—" : formatMoney(Number(n), 2));
 const num = (s?: string) => {
   const n = parseFloat(String(s ?? "").replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? n : null;
@@ -169,6 +165,7 @@ const maps: Partial<Record<PageKey, Mapper>> = {
       customer: r.customer_name,
       vehicle: r.vehicle_name,
       date: fmt(r.sale_date),
+      dateIso: r.sale_date,
       status: r.status,
       amount: money(r.amount),
     }),
@@ -306,6 +303,8 @@ async function startLive() {
     "customers",
     "vehicles",
     "sales",
+    "units",
+    "staff",
     "activity_log",
   ])
     c = c.on(
@@ -339,36 +338,37 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
 }
 
 // ---------- staff auth ----------
-async function currentStaff() {
+export type StaffUser = { name: string; role: string };
+async function currentStaff(): Promise<StaffUser | null> {
   const { data: u } = await sb!.auth.getUser();
   if (!u.user) return null;
   const { data } = await sb!
     .from("staff")
-    .select("full_name")
+    .select("full_name, role")
     .eq("user_id", u.user.id)
     .eq("status", "Active")
     .maybeSingle();
-  return data ? (data.full_name as string) : null;
+  return data ? { name: data.full_name as string, role: data.role as string } : null;
 }
 export async function staffSignIn(
   email: string,
   password: string,
-): Promise<string> {
+): Promise<StaffUser> {
   const { error } = await sb!.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  const name = await currentStaff();
-  if (!name) {
+  const staff = await currentStaff();
+  if (!staff) {
     await sb!.auth.signOut();
     throw new Error("This account doesn't have staff access.");
   }
   await startLive();
-  return name;
+  return staff;
 }
-export async function restoreStaff(): Promise<string | null> {
+export async function restoreStaff(): Promise<StaffUser | null> {
   if (!sb) return null;
-  const name = await currentStaff();
-  if (name) await startLive();
-  return name;
+  const staff = await currentStaff();
+  if (staff) await startLive();
+  return staff;
 }
 export async function signOutStaff() {
   if (!sb) return;

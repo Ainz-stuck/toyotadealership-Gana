@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { live, staffSignIn } from "@/app/_lib/dealership-live";
+import { live, staffSignIn, type StaffUser } from "@/app/_lib/dealership-live";
 
 export default function Login({
   onLogin,
 }: {
-  onLogin: (name: string) => void;
+  onLogin: (user: StaffUser) => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +28,7 @@ export default function Login({
     }
 
     const name = email.split("@")[0].split(/[._-]/)[0];
-    onLogin(name.charAt(0).toUpperCase() + name.slice(1));
+    onLogin({ name: name.charAt(0).toUpperCase() + name.slice(1), role: "Demo user" });
   }
 
   return (

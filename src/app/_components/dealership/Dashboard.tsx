@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { DataRow, PageKey } from "../../_lib/dealership";
-import { salesBars } from "../../_lib/dealership";
+import { buildSalesSeries } from "../../_lib/sales-series";
 import NavigationIcon from "./NavigationIcon";
 
 type DashboardProps = {
@@ -10,9 +10,16 @@ type DashboardProps = {
   recentSales: DataRow[];
   inventoryRows: DataRow[];
   testDriveRequests: DataRow[];
+  userName: string;
+  vehicleCount: number;
+  customerCount: number;
+  staffCount: number;
 };
 
-const previousPeriod = [48, 64, 54, 72, 66, 92];
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
 
 export default function Dashboard({
   onNavigate,
@@ -21,10 +28,14 @@ export default function Dashboard({
   recentSales,
   inventoryRows,
   testDriveRequests,
+  userName,
+  vehicleCount,
+  customerCount,
+  staffCount,
 }: DashboardProps) {
   const [salesPeriod, setSalesPeriod] = useState("Last 6 months");
-  const selectedMonths = salesPeriod === "Last 3 months" ? salesBars.slice(-3) : salesBars;
-  const selectedPrevious = salesPeriod === "Last 3 months" ? previousPeriod.slice(-3) : previousPeriod;
+  const months = salesPeriod === "Last 3 months" ? 3 : 6;
+  const series = useMemo(() => buildSalesSeries(recentSales, months), [recentSales, months]);
   const inventorySnapshot = inventoryRows.map((row) => ({
     model: row.model ?? "Model",
     units: numericValue(row.available) + numericValue(row.reserved),
@@ -40,7 +51,7 @@ export default function Dashboard({
     <div className="dashboard-content">
       <header className="dashboard-heading">
         <div>
-          <h1>Good morning, Administrator</h1>
+          <h1>{greeting()}{userName ? `, ${userName}` : ""}</h1>
           <p>Here&apos;s an overview of your dealership today.</p>
         </div>
         <button className="button button-outline" onClick={() => onNavigate("reports")}>
@@ -52,12 +63,12 @@ export default function Dashboard({
       <section className="dashboard-metrics" aria-label="Dealership overview">
         <article className="dashboard-metric">
           <span>Total vehicles</span>
-          <strong>128</strong>
+          <strong>{vehicleCount}</strong>
           <small>Across dealership inventory</small>
         </article>
         <article className="dashboard-metric">
           <span>Total customers</span>
-          <strong>642</strong>
+          <strong>{customerCount}</strong>
           <small>Customer records</small>
         </article>
         <article className="dashboard-metric">
@@ -91,16 +102,16 @@ export default function Dashboard({
             <span><i className="legend-current" /> Sales</span>
             <span><i className="legend-previous" /> Previous period</span>
           </div>
-          <div className="sales-chart" role="img" aria-label={`Sales comparison for the last ${selectedMonths.length} months`}>
+          <div className="sales-chart" role="img" aria-label={`Sales comparison for the last ${months} months`}>
             <div className="sales-chart-grid" aria-hidden="true">
               <span>100</span><span>75</span><span>50</span><span>25</span><span>0</span>
             </div>
             <div className="sales-chart-columns">
-              {selectedMonths.map((month, index) => (
+              {series.map((month) => (
                 <div className="sales-chart-month" key={month.month}>
                   <div className="sales-bar-pair">
-                    <span className="sales-bar sales-bar-previous" style={{ height: `${selectedPrevious[index]}%` }} />
-                    <span className="sales-bar sales-bar-current" style={{ height: `${month.value}%` }} />
+                    <span className="sales-bar sales-bar-previous" style={{ height: `${month.previous}%` }} />
+                    <span className="sales-bar sales-bar-current" style={{ height: `${month.current}%` }} />
                   </div>
                   <span>{month.month}</span>
                 </div>
@@ -219,10 +230,10 @@ export default function Dashboard({
             </div>
           </div>
           <div className="operations-list">
-            <div><span>Vehicle catalog</span><strong><i />Operational</strong></div>
-            <div><span>Customer records</span><strong><i />Operational</strong></div>
-            <div><span>Transactions</span><strong><i />Operational</strong></div>
-            <div><span>Staff access</span><strong><i />Operational</strong></div>
+            <div><span>Vehicle catalog</span><strong><i />{vehicleCount} records</strong></div>
+            <div><span>Customer records</span><strong><i />{customerCount} records</strong></div>
+            <div><span>Transactions</span><strong><i />{recentSales.length} records</strong></div>
+            <div><span>Staff access</span><strong><i />{staffCount} members</strong></div>
           </div>
         </article>
       </section>

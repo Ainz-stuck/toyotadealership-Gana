@@ -54,12 +54,3 @@ export type PageConfig = {
   statuses?: string[];
   actionLabel?: string;
 };
-
-export const salesBars = [
-  { month: "Jun", value: 42 },
-  { month: "Jul", value: 58 },
-  { month: "Aug", value: 49 },
-  { month: "Sep", value: 73 },
-  { month: "Oct", value: 64 },
-  { month: "Nov", value: 88 },
-];
