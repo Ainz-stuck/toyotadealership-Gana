@@ -9,17 +9,15 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for dealership management or [http://localhost:3000/customer](http://localhost:3000/customer) for the customer portal.
+Open [http://localhost:3000](http://localhost:3000) for the dealership admin dashboard.
 
 ## Features
 
 - Dealership management screens for inventory, customers, transactions, staff, reports, activity, and test drives
-- Customer portal screens for account access, vehicles, saved vehicles, test drives, inquiries, notifications, support, and profile management
 - Management search, filters, record editing, and CSV export
-- Customer portal navigation, account recovery, profile settings, and inquiry/test-drive flows
-- Customer records and management changes stored in the browser for the demo
+- Dashboard records and management changes stored in the browser for the demo
 
-The current app is a frontend prototype. Customer demo credentials exist only in the current page session; saved customer records and management data use browser storage. Nothing is connected to a dealership API or authentication provider, so do not use real passwords or sensitive customer information.
+The current app is a frontend-only admin prototype. Dashboard data uses browser storage, and the sign-in screen is not connected to an authentication provider. Do not use real passwords or sensitive customer information.
 
 ## Validation
 

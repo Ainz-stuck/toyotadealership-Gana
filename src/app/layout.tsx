@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Toyota Dealership",
-  description: "Toyota dealership management and customer account portal.",
+  description: "Toyota dealership management dashboard for administrators.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
