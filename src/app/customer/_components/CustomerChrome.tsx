@@ -3,7 +3,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
+  authViews,
   customerNavigation,
+  publicCustomerViews,
   type CustomerView,
   type Vehicle,
 } from "../_lib/customer-data";
@@ -21,20 +23,16 @@ export function ToyotaLogo({ light = false }: { light?: boolean }) {
 
 export function SiteHeader({
   view,
+  isAuthenticated,
   onNavigate,
 }: {
   view: CustomerView;
+  isAuthenticated: boolean;
   onNavigate: (next: CustomerView) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const isSignedIn = ![
-    "login",
-    "create-account",
-    "forgot-password",
-    "reset-password",
-    "account-created",
-    "unable-to-sign-in",
-  ].includes(view);
+  const isPublicView = publicCustomerViews.includes(view);
+  const showAccountNavigation = isAuthenticated && !authViews.includes(view);
 
   return (
     <header className="customer-header">
@@ -42,13 +40,15 @@ export function SiteHeader({
         className="customer-brand-button"
         onClick={() => {
           setMenuOpen(false);
-          onNavigate(isSignedIn ? "home" : "login");
+          onNavigate(
+            showAccountNavigation ? "home" : isPublicView ? "vehicles" : "login",
+          );
         }}
         aria-label="Toyota Customer Portal home"
       >
         <ToyotaLogo />
       </button>
-      {isSignedIn ? (
+      {showAccountNavigation ? (
         <>
           <button
             className={`customer-menu-toggle${menuOpen ? " customer-menu-toggle-open" : ""}`}
@@ -92,7 +92,23 @@ export function SiteHeader({
           </nav>
         </>
       ) : (
-        <span className="customer-access-label">Customer Account Access</span>
+        <nav className="customer-public-actions" aria-label="Public navigation">
+          <button
+            className={`customer-public-link${isPublicView ? " customer-public-active" : ""}`}
+            onClick={() => onNavigate("vehicles")}
+            aria-current={isPublicView ? "page" : undefined}
+          >
+            Browse vehicles
+          </button>
+          {isPublicView && (
+            <button
+              className="customer-primary-button"
+              onClick={() => onNavigate("login")}
+            >
+              Sign in
+            </button>
+          )}
+        </nav>
       )}
     </header>
   );

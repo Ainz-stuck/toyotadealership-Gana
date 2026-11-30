@@ -96,6 +96,8 @@ export const authViews: CustomerView[] = [
   "unable-to-sign-in",
 ];
 
+export const publicCustomerViews: CustomerView[] = ["vehicles", "vehicle-details"];
+
 export const emptyCustomerData: StoredCustomerData = {
   savedNames: [],
   testDrives: [],

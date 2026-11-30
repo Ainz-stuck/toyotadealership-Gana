@@ -12,6 +12,7 @@ import {
   subscribeToCustomerData,
   updateCustomerData,
   vehicles,
+  publicCustomerViews,
 } from "./_lib/customer-data";
 import type {
   CustomerPreferences,
@@ -64,25 +65,45 @@ export default function CustomerPortalPage() {
         "inquiries",
         "profile",
       ];
-      setView(
-        knownViews.includes(requestedView as CustomerView)
-          ? requestedView as CustomerView
-          : "login",
-      );
+      const nextView = knownViews.includes(requestedView as CustomerView)
+        ? requestedView as CustomerView
+        : "login";
+
+      if (
+        !account
+        && !authViews.includes(nextView)
+        && !publicCustomerViews.includes(nextView)
+      ) {
+        setView("login");
+        setFormMessage("Sign in to access your customer account.");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("view");
+        window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+        return;
+      }
+
+      setView(nextView);
     }
 
     syncViewFromLocation();
     window.addEventListener("popstate", syncViewFromLocation);
     return () => window.removeEventListener("popstate", syncViewFromLocation);
-  }, []);
+  }, [account]);
 
   function navigate(next: CustomerView) {
-    setFormMessage("");
-    setView(next);
+    const needsAccount = !authViews.includes(next) && !publicCustomerViews.includes(next);
+    const blocked = needsAccount && !account;
+    const destination = blocked ? "login" : next;
+    setFormMessage(blocked ? "Sign in to access your customer account." : "");
+    setView(destination);
     const url = new URL(window.location.href);
-    if (next === "login") url.searchParams.delete("view");
-    else url.searchParams.set("view", next);
-    window.history.pushState({ view: next }, "", `${url.pathname}${url.search}${url.hash}`);
+    if (destination === "login") url.searchParams.delete("view");
+    else url.searchParams.set("view", destination);
+    window.history.pushState(
+      { view: destination },
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
   }
 
   function saveCustomerData(updater: (current: StoredCustomerData) => StoredCustomerData) {
@@ -242,6 +263,12 @@ export default function CustomerPortalPage() {
   }
 
   function toggleSaved(name: string) {
+    if (!account) {
+      navigate("login");
+      setFormMessage("Sign in to save vehicles.");
+      return;
+    }
+
     saveCustomerData((current) => ({
       ...current,
       savedNames: current.savedNames.includes(name)
@@ -330,7 +357,11 @@ export default function CustomerPortalPage() {
 
   return (
     <div className="customer-site">
-      <SiteHeader view={view} onNavigate={navigate} />
+      <SiteHeader
+        view={view}
+        isAuthenticated={Boolean(account)}
+        onNavigate={navigate}
+      />
       {authViews.includes(view) ? (
         <>
           <CustomerAuthViews
