@@ -1,15 +1,29 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { live, staffSignIn } from "@/app/_lib/dealership-live";
 
-export default function Login({ onLogin }: { onLogin: (name: string) => void }) {
+export default function Login({
+  onLogin,
+}: {
+  onLogin: (name: string) => void;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.trim() || !password) {
       setError("Enter your email and password to continue.");
+      return;
+    }
+
+    if (live) {
+      try {
+        onLogin(await staffSignIn(email.trim(), password));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not sign in.");
+      }
       return;
     }
 
@@ -22,7 +36,9 @@ export default function Login({ onLogin }: { onLogin: (name: string) => void }) 
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
           <span className="toyota-mark">T</span>
-          <span>TOYOTA <small>DEALER MANAGEMENT SYSTEM</small></span>
+          <span>
+            TOYOTA <small>DEALER MANAGEMENT SYSTEM</small>
+          </span>
         </div>
         <h1>Sign in</h1>
         <p className="login-intro">Enter your account details to continue.</p>
@@ -54,8 +70,14 @@ export default function Login({ onLogin }: { onLogin: (name: string) => void }) 
             required
           />
         </label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button button-primary login-submit" type="submit">Sign in</button>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="button button-primary login-submit" type="submit">
+          Sign in
+        </button>
       </form>
     </main>
   );

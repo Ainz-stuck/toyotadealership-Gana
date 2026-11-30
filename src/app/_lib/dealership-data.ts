@@ -1,6 +1,15 @@
-import type { DataRow, NavigationIcon as NavigationIconName, PageConfig, PageKey } from "./dealership";
+import { live, getLiveRows, subscribeLive } from "@/app/_lib/dealership-live";
+import type {
+  DataRow,
+  NavigationIcon as NavigationIconName,
+  PageConfig,
+  PageKey,
+} from "./dealership";
 
-export const navigation: { group: string; items: { key: PageKey; label: string; glyph: NavigationIconName }[] }[] = [
+export const navigation: {
+  group: string;
+  items: { key: PageKey; label: string; glyph: NavigationIconName }[];
+}[] = [
   {
     group: "Main menu",
     items: [
@@ -31,10 +40,15 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
   },
   vehicles: {
     title: "Vehicles",
-    description: "Manage dealership vehicles, specifications, pricing, and availability.",
+    description:
+      "Manage dealership vehicles, specifications, pricing, and availability.",
     tableTitle: "Vehicle catalog",
     summaryStats: [
-      { label: "Total vehicles", note: "Across dealership inventory", icon: "vehicles" },
+      {
+        label: "Total vehicles",
+        note: "Across dealership inventory",
+        icon: "vehicles",
+      },
       { label: "Available", note: "Ready for sale", icon: "inventory" },
       { label: "Reserved", note: "Allocated to customers", icon: "sales" },
       { label: "In service", note: "Under maintenance", icon: "activity" },
@@ -48,7 +62,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       { key: "updated", label: "Last updated" },
     ],
     fields: [
-      { key: "vehicle", label: "Vehicle name", placeholder: "e.g. RAV4 Hybrid XSE" },
+      {
+        key: "vehicle",
+        label: "Vehicle name",
+        placeholder: "e.g. RAV4 Hybrid XSE",
+      },
       { key: "stock", label: "Stock number", placeholder: "e.g. TY-2408" },
       { key: "type", label: "Body type", placeholder: "SUV, sedan, truck..." },
       { key: "price", label: "Listed price", placeholder: "e.g. $38,450" },
@@ -65,8 +83,16 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     summaryStats: [
       { label: "Total units", note: "Across all models", icon: "inventory" },
       { label: "Available units", note: "Ready for sale", icon: "vehicles" },
-      { label: "Reserved units", note: "Allocated to customers", icon: "sales" },
-      { label: "On order", note: "Models awaiting delivery", icon: "test-drives" },
+      {
+        label: "Reserved units",
+        note: "Allocated to customers",
+        icon: "sales",
+      },
+      {
+        label: "On order",
+        note: "Models awaiting delivery",
+        icon: "test-drives",
+      },
       { label: "Low stock", note: "Models to review", icon: "activity" },
     ],
     columns: [
@@ -93,7 +119,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     description: "Manage customer profiles, inquiries, and dealership visits.",
     tableTitle: "Customer directory",
     summaryStats: [
-      { label: "Total customers", note: "All dealership records", icon: "customers" },
+      {
+        label: "Total customers",
+        note: "All dealership records",
+        icon: "customers",
+      },
       { label: "Active", note: "Current customer records", icon: "customers" },
       { label: "New", note: "Recently added records", icon: "activity" },
       { label: "Follow-up", note: "Awaiting contact", icon: "sales" },
@@ -108,7 +138,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     ],
     fields: [
       { key: "customer", label: "Customer name", placeholder: "Full name" },
-      { key: "contact", label: "Email or phone", placeholder: "name@example.com" },
+      {
+        key: "contact",
+        label: "Email or phone",
+        placeholder: "name@example.com",
+      },
       { key: "location", label: "Location", placeholder: "City or branch" },
       { key: "purchases", label: "Purchases", placeholder: "e.g. 1 vehicle" },
     ],
@@ -122,10 +156,26 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     description: "Review completed sales and transactions in progress.",
     tableTitle: "Transaction history",
     summaryStats: [
-      { label: "Total revenue", note: "From completed transactions", icon: "sales" },
-      { label: "Completed sales", note: "Listed transactions", icon: "vehicles" },
-      { label: "Pending transactions", note: "Require attention", icon: "activity" },
-      { label: "Average sale", note: "Per completed transaction", icon: "reports" },
+      {
+        label: "Total revenue",
+        note: "From completed transactions",
+        icon: "sales",
+      },
+      {
+        label: "Completed sales",
+        note: "Listed transactions",
+        icon: "vehicles",
+      },
+      {
+        label: "Pending transactions",
+        note: "Require attention",
+        icon: "activity",
+      },
+      {
+        label: "Average sale",
+        note: "Per completed transaction",
+        icon: "reports",
+      },
     ],
     columns: [
       { key: "reference", label: "Reference" },
@@ -136,7 +186,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       { key: "amount", label: "Amount" },
     ],
     fields: [
-      { key: "reference", label: "Reference number", placeholder: "e.g. SO-10842" },
+      {
+        key: "reference",
+        label: "Reference number",
+        placeholder: "e.g. SO-10842",
+      },
       { key: "customer", label: "Customer", placeholder: "Customer name" },
       { key: "vehicle", label: "Vehicle", placeholder: "Vehicle model" },
       { key: "amount", label: "Sale amount", placeholder: "e.g. $34,250" },
@@ -168,7 +222,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       { key: "staff", label: "Team member", placeholder: "Full name" },
       { key: "email", label: "Email", placeholder: "name@dealership.com" },
       { key: "role", label: "Role", placeholder: "Sales manager, advisor..." },
-      { key: "department", label: "Department", placeholder: "Sales, service..." },
+      {
+        key: "department",
+        label: "Department",
+        placeholder: "Sales, service...",
+      },
     ],
     statusKey: "status",
     dateKey: "lastActive",
@@ -180,9 +238,17 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     description: "A recent record of changes made across this workspace.",
     tableTitle: "Activity log",
     summaryStats: [
-      { label: "Total activities", note: "Recorded in this workspace", icon: "activity" },
+      {
+        label: "Total activities",
+        note: "Recorded in this workspace",
+        icon: "activity",
+      },
       { label: "Today", note: "Actions recorded", icon: "reports" },
-      { label: "Active users", note: "Members in the activity log", icon: "staff" },
+      {
+        label: "Active users",
+        note: "Members in the activity log",
+        icon: "staff",
+      },
       { label: "Review needed", note: "Actions to verify", icon: "sales" },
     ],
     columns: [
@@ -209,7 +275,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     description: "Schedule visits and keep every drive on track.",
     tableTitle: "Test drive bookings",
     summaryStats: [
-      { label: "Total test drives", note: "Bookings in this workspace", icon: "test-drives" },
+      {
+        label: "Total test drives",
+        note: "Bookings in this workspace",
+        icon: "test-drives",
+      },
       { label: "Confirmed", note: "Ready to go", icon: "customers" },
       { label: "Scheduled", note: "Awaiting confirmation", icon: "activity" },
       { label: "Reschedule", note: "Needs a new time", icon: "reports" },
@@ -225,7 +295,11 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     fields: [
       { key: "customer", label: "Customer", placeholder: "Full name" },
       { key: "vehicle", label: "Vehicle", placeholder: "Vehicle model" },
-      { key: "date", label: "Date & time", placeholder: "e.g. Nov 29, 1:30 PM" },
+      {
+        key: "date",
+        label: "Date & time",
+        placeholder: "e.g. Nov 29, 1:30 PM",
+      },
       { key: "advisor", label: "Advisor", placeholder: "Team member" },
       { key: "contact", label: "Contact", placeholder: "Email or phone" },
     ],
@@ -245,7 +319,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "SUV",
       status: "Available",
       price: "$38,450",
-      updated: "Today"
+      updated: "Today",
     },
     {
       id: "v2",
@@ -254,7 +328,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "Sedan",
       status: "Reserved",
       price: "$34,120",
-      updated: "Today"
+      updated: "Today",
     },
     {
       id: "v3",
@@ -263,7 +337,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "Truck",
       status: "Available",
       price: "$42,890",
-      updated: "Yesterday"
+      updated: "Yesterday",
     },
     {
       id: "v4",
@@ -272,7 +346,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "SUV",
       status: "In service",
       price: "$27,650",
-      updated: "Nov 25, 2025"
+      updated: "Nov 25, 2025",
     },
     {
       id: "v5",
@@ -281,7 +355,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "Hatchback",
       status: "Available",
       price: "$36,280",
-      updated: "Nov 24, 2025"
+      updated: "Nov 24, 2025",
     },
     {
       id: "v6",
@@ -290,7 +364,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       type: "SUV",
       status: "Sold",
       price: "$46,790",
-      updated: "Nov 22, 2025"
+      updated: "Nov 22, 2025",
     },
   ],
   units: [
@@ -301,7 +375,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       available: "18",
       reserved: "6",
       status: "In stock",
-      updated: "Today"
+      updated: "Today",
     },
     {
       id: "u2",
@@ -310,7 +384,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       available: "12",
       reserved: "4",
       status: "In stock",
-      updated: "Today"
+      updated: "Today",
     },
     {
       id: "u3",
@@ -319,7 +393,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       available: "4",
       reserved: "8",
       status: "Low stock",
-      updated: "Yesterday"
+      updated: "Yesterday",
     },
     {
       id: "u4",
@@ -328,7 +402,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       available: "9",
       reserved: "2",
       status: "In stock",
-      updated: "Nov 25, 2025"
+      updated: "Nov 25, 2025",
     },
     {
       id: "u5",
@@ -337,7 +411,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       available: "0",
       reserved: "5",
       status: "On order",
-      updated: "Nov 24, 2025"
+      updated: "Nov 24, 2025",
     },
   ],
   customers: [
@@ -348,7 +422,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       location: "North District",
       status: "Active",
       lastVisit: "Today",
-      purchases: "2 vehicles"
+      purchases: "2 vehicles",
     },
     {
       id: "c2",
@@ -357,7 +431,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       location: "Westside",
       status: "Follow-up",
       lastVisit: "Yesterday",
-      purchases: "1 vehicle"
+      purchases: "1 vehicle",
     },
     {
       id: "c3",
@@ -366,7 +440,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       location: "Downtown",
       status: "New",
       lastVisit: "Nov 26, 2025",
-      purchases: "No purchases"
+      purchases: "No purchases",
     },
     {
       id: "c4",
@@ -375,7 +449,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       location: "North District",
       status: "Active",
       lastVisit: "Nov 24, 2025",
-      purchases: "3 vehicles"
+      purchases: "3 vehicles",
     },
     {
       id: "c5",
@@ -384,7 +458,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       location: "Eastside",
       status: "Active",
       lastVisit: "Nov 22, 2025",
-      purchases: "1 vehicle"
+      purchases: "1 vehicle",
     },
   ],
   sales: [
@@ -395,7 +469,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "RAV4 Hybrid XSE",
       date: "Nov 28, 2025",
       status: "Completed",
-      amount: "$38,450"
+      amount: "$38,450",
     },
     {
       id: "s2",
@@ -404,7 +478,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Camry XLE",
       date: "Nov 28, 2025",
       status: "Processing",
-      amount: "$34,120"
+      amount: "$34,120",
     },
     {
       id: "s3",
@@ -413,7 +487,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Tacoma TRD Sport",
       date: "Nov 27, 2025",
       status: "Completed",
-      amount: "$42,890"
+      amount: "$42,890",
     },
     {
       id: "s4",
@@ -422,7 +496,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Prius Limited",
       date: "Nov 26, 2025",
       status: "Pending",
-      amount: "$36,280"
+      amount: "$36,280",
     },
     {
       id: "s5",
@@ -431,7 +505,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Corolla Cross LE",
       date: "Nov 25, 2025",
       status: "Completed",
-      amount: "$27,650"
+      amount: "$27,650",
     },
   ],
   staff: [
@@ -442,7 +516,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       role: "Sales manager",
       department: "Sales",
       status: "Active",
-      lastActive: "Now"
+      lastActive: "Now",
     },
     {
       id: "st2",
@@ -451,7 +525,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       role: "Sales advisor",
       department: "Sales",
       status: "Active",
-      lastActive: "12 min ago"
+      lastActive: "12 min ago",
     },
     {
       id: "st3",
@@ -460,7 +534,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       role: "Service advisor",
       department: "Service",
       status: "Active",
-      lastActive: "1 hr ago"
+      lastActive: "1 hr ago",
     },
     {
       id: "st4",
@@ -469,7 +543,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       role: "Inventory specialist",
       department: "Inventory",
       status: "Invited",
-      lastActive: "Not active"
+      lastActive: "Not active",
     },
   ],
   activity: [
@@ -480,7 +554,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       area: "Vehicles",
       date: "Today",
       time: "10:42 AM",
-      status: "Complete"
+      status: "Complete",
     },
     {
       id: "a2",
@@ -489,7 +563,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       area: "Customers",
       date: "Today",
       time: "10:18 AM",
-      status: "Complete"
+      status: "Complete",
     },
     {
       id: "a3",
@@ -498,7 +572,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       area: "Sales",
       date: "Today",
       time: "9:56 AM",
-      status: "Complete"
+      status: "Complete",
     },
     {
       id: "a4",
@@ -507,7 +581,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       area: "Staff",
       date: "Yesterday",
       time: "4:32 PM",
-      status: "Review needed"
+      status: "Review needed",
     },
     {
       id: "a5",
@@ -516,7 +590,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       area: "Test drives",
       date: "Yesterday",
       time: "3:07 PM",
-      status: "Complete"
+      status: "Complete",
     },
   ],
   "test-drives": [
@@ -527,7 +601,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       date: "Today, 1:30 PM",
       advisor: "Taylor Kim",
       status: "Confirmed",
-      contact: "sophia.nguyen@email.com"
+      contact: "sophia.nguyen@email.com",
     },
     {
       id: "td2",
@@ -536,7 +610,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       date: "Today, 3:00 PM",
       advisor: "Jordan Ramirez",
       status: "Scheduled",
-      contact: "marcus.lee@email.com"
+      contact: "marcus.lee@email.com",
     },
     {
       id: "td3",
@@ -545,7 +619,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       date: "Tomorrow, 10:00 AM",
       advisor: "Taylor Kim",
       status: "Scheduled",
-      contact: "ava.patel@email.com"
+      contact: "ava.patel@email.com",
     },
     {
       id: "td4",
@@ -554,7 +628,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       date: "Nov 29, 11:30 AM",
       advisor: "Jordan Ramirez",
       status: "Reschedule",
-      contact: "owen.miller@email.com"
+      contact: "owen.miller@email.com",
     },
   ],
 };
@@ -562,7 +636,8 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
 function getStoredRows(): Partial<Record<PageKey, DataRow[]>> {
   try {
     const stored = window.localStorage.getItem("toyota-dealership-rows");
-    if (stored) return JSON.parse(stored) as Partial<Record<PageKey, DataRow[]>>;
+    if (stored)
+      return JSON.parse(stored) as Partial<Record<PageKey, DataRow[]>>;
   } catch (error) {
     console.error("Could not load saved dealership records.", error);
   }
@@ -573,13 +648,20 @@ let cachedRows: Partial<Record<PageKey, DataRow[]>> | null = null;
 
 const rowSubscribers = new Set<() => void>();
 
+const emptyRows: Partial<Record<PageKey, DataRow[]>> = {};
+export function getServerRows(): Partial<Record<PageKey, DataRow[]>> {
+  return live ? emptyRows : initialRows;
+}
+
 export function getRowsSnapshot(): Partial<Record<PageKey, DataRow[]>> {
+  if (live) return getLiveRows();
   if (typeof window === "undefined") return initialRows;
   if (!cachedRows) cachedRows = getStoredRows();
   return cachedRows;
 }
 
 export function subscribeToRows(listener: () => void): () => void {
+  if (live) return subscribeLive(listener);
   rowSubscribers.add(listener);
   const handleStorage = (event: StorageEvent) => {
     if (event.key === "toyota-dealership-rows") {
