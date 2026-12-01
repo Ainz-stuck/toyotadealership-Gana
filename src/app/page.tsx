@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { FormEvent } from "react";
 import Dashboard from "./_components/dealership/Dashboard";
 import Login from "./_components/dealership/Login";
 import NavigationIcon from "./_components/dealership/NavigationIcon";
-import { RecordDialog, RecordInsights, RecordSummary, RecordTable } from "./_components/dealership/Records";
+import { CsvImportDialog, RecordDialog, RecordInsights, RecordSummary, RecordTable } from "./_components/dealership/Records";
 import Reports from "./_components/dealership/Reports";
 import {
   getRowsSnapshot,
@@ -14,8 +15,19 @@ import {
   subscribeToRows,
   updateRows,
 } from "./_lib/dealership-data";
-import type { DataRow, PageKey } from "./_lib/dealership";
-import { live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
+import type { DataRow, PageKey, SavedView } from "./_lib/dealership";
+import {
+  deleteSavedView,
+  getSavedViews,
+  importRows,
+  live,
+  restoreStaff,
+  saveRow,
+  saveSavedView,
+  setRowsArchived,
+  setRowsStatus,
+  signOutStaff,
+} from "./_lib/dealership-live";
 
 export default function Home() {
   const [activePage, setActivePage] = useState<PageKey>("overview");
@@ -28,10 +40,18 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<DataRow | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [tablePage, setTablePage] = useState(1);
+  const [showArchived, setShowArchived] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [savedViews, setSavedViews] = useState<SavedView[]>([]);
+  const [selectedViewId, setSelectedViewId] = useState("");
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [savedViewName, setSavedViewName] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const pageSize = 5;
 
@@ -68,7 +88,11 @@ export default function Home() {
 
   const config = pageConfig[activePage];
   const currentRows = rows[activePage] ?? [];
-  const visibleRows = currentRows.filter((row) => {
+  const activeRows = currentRows.filter((row) => !row.archivedAt);
+  const recordsForFilter = currentRows.filter((row) =>
+    showArchived ? Boolean(row.archivedAt) : !row.archivedAt,
+  );
+  const visibleRows = recordsForFilter.filter((row) => {
     const matchesSearch = Object.values(row).join(" ").toLowerCase().includes(search.trim().toLowerCase());
     const matchesStatus =
       statusFilter === "All statuses" ||
@@ -83,14 +107,197 @@ export default function Home() {
   const profileName = userName;
   const profileInitials =
     userName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-  const pendingTestDrives = (rows["test-drives"] ?? []).filter((r) => r.status === "Scheduled").length;
+  const pendingTestDrives = (rows["test-drives"] ?? []).filter((r) => r.status === "Scheduled" && !r.archivedAt).length;
+  const isRecordPage = Boolean(config && activePage !== "reports");
+  const canManageRecords = isRecordPage && activePage !== "activity";
+  const selectedCount = currentRows.filter((row) => selectedIds.includes(row.id)).length;
+
+  useEffect(() => {
+    if (!signedIn || !isRecordPage) return;
+    let active = true;
+    (async () => {
+      try {
+        const views = live
+          ? await getSavedViews(activePage)
+          : (JSON.parse(window.localStorage.getItem("toyota-admin-saved-views") ?? "[]") as SavedView[])
+              .filter((view) => view.page === activePage);
+        if (active) setSavedViews(views);
+      } catch (error) {
+        if (active) {
+          setNotice(error instanceof Error ? error.message : "Could not load saved views.");
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [activePage, isRecordPage, signedIn]);
 
   function navigate(page: PageKey) {
     setActivePage(page);
     setSearch("");
     setStatusFilter("All statuses");
+    setShowArchived(false);
+    setSelectedIds([]);
+    setSavedViews([]);
+    setSelectedViewId("");
     setTablePage(1);
     setSidebarOpen(false);
+  }
+
+  function demoActivity(action: string, area: string): DataRow {
+    return {
+      id: `activity-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      action,
+      user: profileName,
+      area,
+      date: "Today",
+      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      status: "Complete",
+    };
+  }
+
+  function toggleRow(id: string) {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
+  }
+
+  function togglePageSelection() {
+    const pageIds = pageRows.map((row) => row.id);
+    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+    setSelectedIds((current) =>
+      allSelected
+        ? current.filter((id) => !pageIds.includes(id))
+        : [...new Set([...current, ...pageIds])],
+    );
+  }
+
+  async function updateSelectedStatus() {
+    if (!config?.statusKey || !bulkStatus || !selectedIds.length) return;
+    try {
+      if (live) {
+        await setRowsStatus(activePage, selectedIds, bulkStatus);
+      } else {
+        updateRows((current) => ({
+          ...current,
+          [activePage]: (current[activePage] ?? []).map((row) =>
+            selectedIds.includes(row.id) ? { ...row, [config.statusKey!]: bulkStatus } : row,
+          ),
+          activity: [
+            demoActivity(`Updated ${selectedIds.length} ${config.title.toLowerCase()} status${selectedIds.length === 1 ? "" : "es"}`, config.title),
+            ...(current.activity ?? []),
+          ],
+        }));
+      }
+      setNotice(`Updated ${selectedIds.length} record${selectedIds.length === 1 ? "" : "s"}.`);
+      setSelectedIds([]);
+      setBulkStatus("");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update these records.");
+    }
+  }
+
+  async function updateSelectedArchive(archived: boolean) {
+    if (!selectedIds.length) return;
+    try {
+      if (live) {
+        await setRowsArchived(activePage, selectedIds, archived);
+      } else {
+        const archivedAt = archived ? new Date().toISOString() : "";
+        updateRows((current) => ({
+          ...current,
+          [activePage]: (current[activePage] ?? []).map((row) =>
+            selectedIds.includes(row.id) ? { ...row, archivedAt } : row,
+          ),
+          activity: [
+            demoActivity(`${archived ? "Archived" : "Restored"} ${selectedIds.length} ${config?.title.toLowerCase() ?? "records"}`, config?.title ?? activePage),
+            ...(current.activity ?? []),
+          ],
+        }));
+      }
+      setNotice(`${archived ? "Archived" : "Restored"} ${selectedIds.length} record${selectedIds.length === 1 ? "" : "s"}.`);
+      setSelectedIds([]);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update these records.");
+    }
+  }
+
+  async function importCsvRecords(imported: DataRow[]) {
+    if (live) {
+      await importRows(activePage, imported);
+    } else {
+      updateRows((current) => ({
+        ...current,
+        [activePage]: [
+          ...imported.map((row, index) => ({
+            ...row,
+            id: `${activePage}-${Date.now()}-${index}`,
+            archivedAt: "",
+          })),
+          ...(current[activePage] ?? []),
+        ],
+        activity: [
+          demoActivity(`Imported ${imported.length} ${config?.title.toLowerCase() ?? "records"}`, config?.title ?? activePage),
+          ...(current.activity ?? []),
+        ],
+      }));
+    }
+    setNotice(`Imported ${imported.length} record${imported.length === 1 ? "" : "s"}.`);
+  }
+
+  async function saveCurrentView(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = savedViewName.trim();
+    if (!name) return;
+    try {
+      const saved = live
+        ? await saveSavedView(activePage, name, search, statusFilter, showArchived)
+        : {
+            id: crypto.randomUUID(),
+            name,
+            page: activePage,
+            search,
+            status: statusFilter,
+            showArchived,
+          };
+      if (!live) {
+        const allViews = JSON.parse(window.localStorage.getItem("toyota-admin-saved-views") ?? "[]") as SavedView[];
+        const nextViews = [...allViews.filter((view) => !(view.page === activePage && view.name.toLowerCase() === name.toLowerCase())), saved];
+        window.localStorage.setItem("toyota-admin-saved-views", JSON.stringify(nextViews));
+      }
+      setSavedViews((current) => [
+        ...current.filter((view) => view.name.toLowerCase() !== saved.name.toLowerCase()),
+        saved,
+      ]);
+      setSelectedViewId(saved.id);
+      setSavedViewName("");
+      setSaveViewOpen(false);
+      setNotice(`Saved view “${saved.name}”.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save this view.");
+    }
+  }
+
+  async function removeSavedView() {
+    const view = savedViews.find((saved) => saved.id === selectedViewId);
+    if (!view) return;
+    try {
+      if (live) {
+        await deleteSavedView(view.id);
+      } else {
+        const allViews = JSON.parse(window.localStorage.getItem("toyota-admin-saved-views") ?? "[]") as SavedView[];
+        window.localStorage.setItem(
+          "toyota-admin-saved-views",
+          JSON.stringify(allViews.filter((saved) => saved.id !== view.id)),
+        );
+      }
+      setSavedViews((current) => current.filter((saved) => saved.id !== view.id));
+      setSelectedViewId("");
+      setNotice(`Removed saved view “${view.name}”.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not remove this view.");
+    }
   }
 
   function exportRows() {
@@ -277,15 +484,23 @@ export default function Home() {
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
+                  setSelectedIds([]);
                   setTablePage(1);
                 }}
               />
-              <kbd>⌘ K</kbd>
             </label>
             <button
               className="notification-button"
               aria-label={`Notifications, ${pendingTestDrives} test drive requests awaiting confirmation`}
-              onClick={() => setNotice(pendingTestDrives ? `${pendingTestDrives} test drive request${pendingTestDrives > 1 ? "s" : ""} awaiting confirmation.` : "No new notifications.")}
+              onClick={() => {
+                if (!pendingTestDrives) {
+                  setNotice("No new notifications.");
+                  return;
+                }
+                navigate("test-drives");
+                setStatusFilter("Scheduled");
+                setNotice(`Showing ${pendingTestDrives} scheduled test drive request${pendingTestDrives === 1 ? "" : "s"}.`);
+              }}
             >
               <NavigationIcon name="bell" />
               {pendingTestDrives > 0 && <span />}
@@ -347,7 +562,7 @@ export default function Home() {
                 />
               ) : (
                 <>
-                  <RecordSummary config={config} rows={currentRows} />
+                  <RecordSummary config={config} rows={activeRows} />
                   <div className="records-panel">
                     <div className="records-toolbar">
                       <div className="record-table-heading">
@@ -363,6 +578,7 @@ export default function Home() {
                             value={search}
                             onChange={(event) => {
                               setSearch(event.target.value);
+                              setSelectedIds([]);
                               setTablePage(1);
                             }}
                           />
@@ -374,6 +590,7 @@ export default function Home() {
                             value={statusFilter}
                             onChange={(event) => {
                               setStatusFilter(event.target.value);
+                              setSelectedIds([]);
                               setTablePage(1);
                             }}
                           >
@@ -389,9 +606,101 @@ export default function Home() {
                         </button>
                       </div>
                     </div>
+                    <div className="records-management-bar">
+                      <div className="saved-view-controls">
+                        <select
+                          className="filter-select"
+                          aria-label="Saved views"
+                          value={selectedViewId}
+                          onChange={(event) => {
+                            const view = savedViews.find((saved) => saved.id === event.target.value);
+                            setSelectedViewId(view?.id ?? "");
+                            if (!view) return;
+                            setSearch(view.search);
+                            setStatusFilter(view.status);
+                            setShowArchived(view.showArchived);
+                            setSelectedIds([]);
+                            setTablePage(1);
+                          }}
+                        >
+                          <option value="">Saved views</option>
+                          {savedViews.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
+                        </select>
+                        {selectedViewId && (
+                          <button className="text-button" onClick={() => void removeSavedView()}>Remove view</button>
+                        )}
+                        <button
+                          className="button button-outline management-button"
+                          onClick={() => setSaveViewOpen((open) => !open)}
+                        >
+                          {saveViewOpen ? "Cancel" : "Save view"}
+                        </button>
+                      </div>
+                      <div className="record-actions">
+                        {canManageRecords && (
+                          <button
+                            className="button button-outline management-button"
+                            onClick={() => {
+                              setShowArchived((show) => !show);
+                              setSelectedIds([]);
+                              setTablePage(1);
+                            }}
+                          >
+                            {showArchived ? "View active" : "View archived"}
+                          </button>
+                        )}
+                        {selectedCount > 0 && canManageRecords && (
+                          <div className="bulk-actions">
+                            <span>{selectedCount} selected</span>
+                            {config.statusKey && (
+                              <>
+                                <select
+                                  className="filter-select"
+                                  aria-label="Set selected records status"
+                                  value={bulkStatus}
+                                  onChange={(event) => setBulkStatus(event.target.value)}
+                                >
+                                  <option value="">Set status…</option>
+                                  {config.statuses?.map((status) => <option key={status}>{status}</option>)}
+                                </select>
+                                <button className="button button-outline management-button" disabled={!bulkStatus} onClick={() => void updateSelectedStatus()}>
+                                  Update
+                                </button>
+                              </>
+                            )}
+                            <button className="button button-outline management-button" onClick={() => void updateSelectedArchive(!showArchived)}>
+                              {showArchived ? "Restore" : "Archive"}
+                            </button>
+                          </div>
+                        )}
+                        {canManageRecords && (
+                          <button className="button button-outline management-button" onClick={() => setImportOpen(true)}>Import CSV</button>
+                        )}
+                      </div>
+                    </div>
+                    {saveViewOpen && (
+                      <form className="save-view-form" onSubmit={(event) => void saveCurrentView(event)}>
+                        <label>
+                          <span>View name</span>
+                          <input
+                            autoFocus
+                            value={savedViewName}
+                            maxLength={60}
+                            onChange={(event) => setSavedViewName(event.target.value)}
+                            placeholder="e.g. Follow-up this week"
+                            required
+                          />
+                        </label>
+                        <button className="button button-primary management-button" type="submit">Save current filters</button>
+                      </form>
+                    )}
                     <RecordTable
                       config={config}
                       rows={pageRows}
+                      selectedIds={canManageRecords ? new Set(selectedIds) : undefined}
+                      onToggleRow={canManageRecords ? toggleRow : undefined}
+                      onToggleAll={canManageRecords ? togglePageSelection : undefined}
+                      readOnly={live && activePage === "activity"}
                       onEdit={(row) => {
                         setEditingRow(row);
                         setDialogOpen(true);
@@ -418,7 +727,7 @@ export default function Home() {
                       </div>
                     </div>
                   </div>
-                  <RecordInsights page={activePage} rows={currentRows} activityRows={rows.activity ?? []} />
+                  <RecordInsights page={activePage} rows={activeRows} activityRows={rows.activity ?? []} />
                 </>
               )}
             </section>
@@ -435,6 +744,13 @@ export default function Home() {
             setEditingRow(null);
           }}
           onSave={saveRecord}
+        />
+      )}
+      {importOpen && config && (
+        <CsvImportDialog
+          config={config}
+          onClose={() => setImportOpen(false)}
+          onImport={importCsvRecords}
         />
       )}
       {notice && (

@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
 import NavigationIcon from "./NavigationIcon";
 import { formatMoney } from "../../_lib/format";
+import { csvToRecords, validateCsvFile } from "../../_lib/dealership-csv";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
   if (!config.summaryStats?.length) return null;
@@ -180,35 +181,68 @@ export function RecordTable({
   config,
   rows,
   onEdit,
+  selectedIds,
+  onToggleRow,
+  onToggleAll,
+  readOnly = false,
 }: {
   config: PageConfig;
   rows: DataRow[];
   onEdit: (row: DataRow) => void;
+  selectedIds?: Set<string>;
+  onToggleRow?: (id: string) => void;
+  onToggleAll?: () => void;
+  readOnly?: boolean;
 }) {
+  const selectable = Boolean(selectedIds && onToggleRow && onToggleAll);
+  const allSelected = Boolean(rows.length && rows.every((row) => selectedIds?.has(row.id)));
+
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
+            {selectable && (
+              <th className="selection-cell">
+                <input
+                  type="checkbox"
+                  aria-label="Select all records on this page"
+                  checked={allSelected}
+                  onChange={onToggleAll}
+                />
+              </th>
+            )}
             {config.columns.map((column) => (
               <th key={column.key}>{column.label}</th>
             ))}
-            <th className="action-heading"><span className="sr-only">Actions</span></th>
+            {!readOnly && <th className="action-heading"><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr
               key={row.id}
-              onClick={() => onEdit(row)}
-              tabIndex={0}
-              onKeyDown={(event) => {
+              className={row.archivedAt ? "archived-row" : ""}
+              onClick={readOnly ? undefined : () => onEdit(row)}
+              tabIndex={readOnly ? undefined : 0}
+              onKeyDown={readOnly ? undefined : (event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   onEdit(row);
                 }
               }}
             >
+              {selectable && (
+                <td className="selection-cell">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${row[config.columns[0]?.key ?? "id"] || "record"}`}
+                    checked={selectedIds?.has(row.id) ?? false}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={() => onToggleRow?.(row.id)}
+                  />
+                </td>
+              )}
               {config.columns.map((column, index) => (
                 <td key={column.key}>
                   {column.key === config.statusKey ? (
@@ -216,7 +250,10 @@ export function RecordTable({
                       {row[column.key] || "Not set"}
                     </span>
                   ) : index === 0 ? (
-                    <span className="primary-cell">{row[column.key] || "Not set"}</span>
+                    <>
+                      <span className="primary-cell">{row[column.key] || "Not set"}</span>
+                      {row.archivedAt && <span className="archived-tag">Archived</span>}
+                    </>
                   ) : (
                     <span className={index === 1 ? "secondary-cell" : ""}>
                       {row[column.key] || "—"}
@@ -224,23 +261,25 @@ export function RecordTable({
                   )}
                 </td>
               ))}
-              <td className="row-action">
-                <button
-                  className="row-edit"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onEdit(row);
-                  }}
-                >
-                  Edit
-                </button>
-                <span aria-hidden="true">→</span>
-              </td>
+              {!readOnly && (
+                <td className="row-action">
+                  <button
+                    className="row-edit"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onEdit(row);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <span aria-hidden="true">→</span>
+                </td>
+              )}
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td className="empty-table" colSpan={config.columns.length + 1}>
+              <td className="empty-table" colSpan={config.columns.length + (readOnly ? 0 : 1) + (selectable ? 1 : 0)}>
                 <strong>No matching records</strong>
                 <span>Try changing your search or status filter.</span>
               </td>
@@ -248,6 +287,89 @@ export function RecordTable({
           )}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export function CsvImportDialog({
+  config,
+  onClose,
+  onImport,
+}: {
+  config: PageConfig;
+  onClose: () => void;
+  onImport: (rows: DataRow[]) => Promise<void>;
+}) {
+  const [records, setRecords] = useState<DataRow[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function handleFile(file?: File) {
+    setRecords(null);
+    setError("");
+    if (!file) return;
+    try {
+      validateCsvFile(file);
+      setRecords(csvToRecords(await file.text(), config));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read this CSV file.");
+    }
+  }
+
+  async function submit() {
+    if (!records) return;
+    setBusy(true);
+    try {
+      await onImport(records);
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not import these records.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <section className="dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title">
+        <div className="dialog-heading">
+          <div>
+            <p className="eyebrow">CSV IMPORT</p>
+            <h2 id="import-title">Import {config.title.toLowerCase()}</h2>
+          </div>
+          <button className="icon-button dialog-close" onClick={onClose} aria-label="Close dialog" disabled={busy}>×</button>
+        </div>
+        <p className="import-help">Choose a CSV exported from this page. Imports are limited to 500 records per file.</p>
+        <label className="import-file">
+          <span>Choose CSV file</span>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => {
+              void handleFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        {records && (
+          <div className="import-preview" role="status">
+            <strong>{records.length} records ready to import</strong>
+            <span>Preview: {records.slice(0, 3).map((row) => row[config.columns[0]?.key ?? ""] || "Unnamed").join(", ")}</span>
+          </div>
+        )}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="button button-primary" onClick={() => void submit()} disabled={!records || busy}>
+            {busy ? "Importing…" : "Import records"}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
