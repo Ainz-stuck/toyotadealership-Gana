@@ -3,7 +3,7 @@ import {
   type SupabaseClient,
   type RealtimeChannel,
 } from "@supabase/supabase-js";
-import type { DataRow, PageKey, SavedView } from "./dealership";
+import type { DataRow, PageKey } from "./dealership";
 import { formatMoney } from "./format";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
@@ -277,10 +277,9 @@ export async function refreshRows() {
   });
   const next: Rows = {};
   pages.forEach((p) => {
-    next[p] = (byPage.get(p) ?? []).map((r) => ({
-      ...maps[p]!.from(r, { salesByName }),
-      archivedAt: p === "activity" ? "" : String(r.archived_at ?? ""),
-    }));
+    next[p] = (byPage.get(p) ?? []).map((r) =>
+      maps[p]!.from(r, { salesByName }),
+    );
   });
   rows = next;
   notify();
@@ -336,105 +335,6 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
     : await sb!.from(m.table).update(payload).eq("id", row.id);
   if (error) throw new Error(friendly(error.message));
   await refreshRows();
-}
-
-export async function importRows(page: PageKey, rowsToImport: DataRow[]) {
-  const m = maps[page];
-  if (!m?.to) throw new Error("This page does not support CSV imports.");
-  if (!rowsToImport.length) return;
-  const { error } = await sb!
-    .from(m.table)
-    .insert(rowsToImport.map((row) => m.to!(row, true)));
-  if (error) throw new Error(friendly(error.message));
-  await refreshRows();
-}
-
-export async function setRowsArchived(
-  page: PageKey,
-  ids: string[],
-  archived: boolean,
-) {
-  const m = maps[page];
-  if (!m?.to) throw new Error("This page does not support archiving.");
-  if (!ids.length) return;
-  const { error } = await sb!
-    .from(m.table)
-    .update({ archived_at: archived ? new Date().toISOString() : null })
-    .in("id", ids);
-  if (error) throw new Error(friendly(error.message));
-  await refreshRows();
-}
-
-export async function setRowsStatus(
-  page: PageKey,
-  ids: string[],
-  status: string,
-) {
-  const m = maps[page];
-  if (!m?.to || page === "activity") {
-    throw new Error("This page does not support bulk status changes.");
-  }
-  if (!ids.length) return;
-  const { error } = await sb!
-    .from(m.table)
-    .update({ status })
-    .in("id", ids);
-  if (error) throw new Error(friendly(error.message));
-  await refreshRows();
-}
-
-export async function getSavedViews(page: PageKey): Promise<SavedView[]> {
-  const { data, error } = await sb!
-    .from("admin_saved_views")
-    .select("id, name, page_key, search_query, status_filter, show_archived")
-    .eq("page_key", page)
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(friendly(error.message));
-  return (data ?? []).map((view) => ({
-    id: view.id,
-    name: view.name,
-    page: view.page_key,
-    search: view.search_query,
-    status: view.status_filter,
-    showArchived: view.show_archived,
-  }));
-}
-
-export async function saveSavedView(
-  page: PageKey,
-  name: string,
-  search: string,
-  status: string,
-  showArchived: boolean,
-): Promise<SavedView> {
-  const { data, error } = await sb!
-    .from("admin_saved_views")
-    .insert({
-      page_key: page,
-      name,
-      search_query: search,
-      status_filter: status,
-      show_archived: showArchived,
-    })
-    .select("id, name, page_key, search_query, status_filter, show_archived")
-    .single();
-  if (error) throw new Error(friendly(error.message));
-  return {
-    id: data.id,
-    name: data.name,
-    page: data.page_key,
-    search: data.search_query,
-    status: data.status_filter,
-    showArchived: data.show_archived,
-  };
-}
-
-export async function deleteSavedView(id: string) {
-  const { error } = await sb!
-    .from("admin_saved_views")
-    .delete()
-    .eq("id", id);
-  if (error) throw new Error(friendly(error.message));
 }
 
 // ---------- staff auth ----------

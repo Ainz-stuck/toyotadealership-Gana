@@ -24,15 +24,6 @@ export type NavigationIcon =
 
 export type DataRow = Record<string, string> & { id: string };
 
-export type SavedView = {
-  id: string;
-  name: string;
-  page: PageKey;
-  search: string;
-  status: string;
-  showArchived: boolean;
-};
-
 export type Column = {
   key: string;
   label: string;
