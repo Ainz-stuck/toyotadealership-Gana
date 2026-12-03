@@ -12,6 +12,15 @@ export function formatMoney(value: number, maxDigits = 0): string {
   }).format(value);
 }
 
+export function formatCompactMoney(value: number): string {
+  return new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency: CURRENCY,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 // "₱1,298,000" / "PHP 1,298,000.50" -> number
 export const parseAmount = (value = ""): number =>
   Number(value.replace(/[^\d.-]/g, "")) || 0;

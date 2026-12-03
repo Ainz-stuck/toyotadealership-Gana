@@ -32,7 +32,7 @@ export default function NavigationIcon({
       viewBox="0 0 24 24"
       fill={isFilled ? "currentColor" : "none"}
       stroke={isFilled ? "none" : "currentColor"}
-      strokeWidth="1.7"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
     >

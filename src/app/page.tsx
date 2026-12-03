@@ -378,6 +378,7 @@ export default function Home() {
               vehicleCount={rows.vehicles?.length ?? 0}
               customerCount={rows.customers?.length ?? 0}
               staffCount={rows.staff?.length ?? 0}
+              vehicles={rows.vehicles ?? []}
               recentActivity={rows.activity ?? []}
               recentSales={rows.sales ?? []}
               inventoryRows={rows.units ?? []}

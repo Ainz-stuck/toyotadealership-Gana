@@ -4745,3 +4745,891 @@ select,
   .app-shell .theme-toggle-label { display: none; }
   .app-shell .logout-button { font-size: 11px; }
 }
+
+/* ==========================================================================
+   Soft Structuralism & Double-Bezel Executive Dashboard Layer
+   ========================================================================== */
+.app-shell {
+  --page: #f2eee7;
+  --surface: #fbfaf7;
+  --surface-soft: #f5f0e8;
+  --bezel-outer: rgb(64 49 37 / 4.5%);
+  --bezel-ring: rgb(64 49 37 / 8%);
+  --core-highlight: inset 0 1px 0 rgb(255 255 255 / 85%);
+  --ambient-shadow: 0 22px 54px -18px rgb(44 34 27 / 10%), 0 4px 14px rgb(44 34 27 / 4%);
+  --border: rgb(64 49 37 / 8%);
+  --border-strong: rgb(64 49 37 / 14%);
+  --text: #1f1b18;
+  --muted: #6b6159;
+  --subtle: #8f847a;
+  --accent: #ad3037;
+  --accent-dark: #8d242b;
+  --sage: #3f6f52;
+  --amber: #a86b1a;
+  --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  background:
+    radial-gradient(960px 540px at 88% -6%, rgb(173 48 55 / 6%), transparent 60%),
+    radial-gradient(760px 480px at 22% 104%, rgb(167 104 72 / 6%), transparent 62%),
+    var(--page);
+  color: var(--text);
+}
+
+/* Harmonized sidebar + floating pill topbar */
+.app-shell .sidebar {
+  background: linear-gradient(180deg, #181a1d 0%, #141619 100%);
+  border-right: 1px solid rgb(255 255 255 / 7%);
+}
+.app-shell .nav-item {
+  border-radius: 999px;
+  transition:
+    color 420ms var(--motion-ease),
+    background-color 420ms var(--motion-ease),
+    transform 420ms var(--motion-ease);
+}
+.app-shell .nav-item-active,
+.app-shell .nav-item-active:hover {
+  background: linear-gradient(100deg, #ad3037, #c92b35);
+  box-shadow: 0 10px 24px -8px rgb(173 48 55 / 45%);
+}
+.app-shell .topbar {
+  position: sticky;
+  top: 14px;
+  min-height: 64px;
+  margin: 14px clamp(16px, 2.5vw, 38px) 0;
+  padding: 0 18px 0 22px;
+  border: 1px solid rgb(64 49 37 / 9%);
+  border-radius: 999px;
+  background: rgb(251 250 247 / 84%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    0 18px 44px -18px rgb(44 34 27 / 12%);
+  backdrop-filter: blur(18px);
+}
+.app-shell .global-search {
+  border-radius: 999px;
+  border-color: var(--border);
+  background: var(--surface-soft);
+  transition:
+    border-color 320ms var(--motion-ease),
+    background-color 320ms var(--motion-ease),
+    box-shadow 320ms var(--motion-ease);
+}
+.app-shell .global-search:focus-within {
+  border-color: rgb(173 48 55 / 35%);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgb(173 48 55 / 10%);
+}
+.app-shell .theme-toggle,
+.app-shell .logout-button {
+  border-radius: 999px;
+  transition:
+    background-color 380ms var(--motion-ease),
+    border-color 380ms var(--motion-ease),
+    color 380ms var(--motion-ease),
+    transform 380ms var(--motion-ease);
+}
+.app-shell .button {
+  border-radius: 999px;
+  transition:
+    background-color 480ms var(--motion-ease),
+    border-color 480ms var(--motion-ease),
+    color 480ms var(--motion-ease),
+    transform 480ms var(--motion-ease);
+}
+.app-shell .button:active {
+  transform: scale(0.98);
+}
+.app-shell .cta-pill {
+  padding: 6px 6px 6px 20px;
+  gap: 12px;
+  box-shadow: 0 12px 28px -12px rgb(173 48 55 / 45%);
+}
+.app-shell .cta-pill-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 18%);
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 480ms var(--motion-ease);
+}
+.app-shell .cta-pill:hover .cta-pill-icon {
+  transform: translate(2px, -1px) scale(1.06);
+}
+
+/* Double-Bezel container architecture */
+.app-shell .bezel-shell {
+  padding: 6px;
+  border: 1px solid var(--bezel-ring);
+  border-radius: 26px;
+  background: var(--bezel-outer);
+  transition: transform 550ms var(--motion-ease);
+}
+.app-shell .bezel-core {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--core-highlight), var(--ambient-shadow);
+}
+.app-shell .bezel-shell:hover {
+  transform: translateY(-2px);
+}
+
+/* Dashboard rhythm & entrance motion */
+@keyframes panelRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-shell .dashboard-content {
+  gap: 22px;
+  padding-bottom: 24px;
+}
+.app-shell .dashboard-content > * {
+  animation: panelRise 680ms var(--motion-ease) both;
+}
+.app-shell .dashboard-content > *:nth-child(2) { animation-delay: 50ms; }
+.app-shell .dashboard-content > *:nth-child(3) { animation-delay: 100ms; }
+.app-shell .dashboard-content > *:nth-child(4) { animation-delay: 150ms; }
+.app-shell .dashboard-content > *:nth-child(5) { animation-delay: 200ms; }
+.app-shell .dashboard-content > *:nth-child(6) { animation-delay: 250ms; }
+
+.app-shell .dashboard-heading {
+  align-items: flex-end;
+  gap: 20px;
+  padding-top: 4px;
+}
+.app-shell .dashboard-heading-copy h1 {
+  font-size: clamp(28px, 2.7vw, 38px);
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  color: var(--text);
+}
+.app-shell .dashboard-heading-copy p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* Asymmetrical Bento KPI Row */
+.app-shell .dashboard-bento-kpis {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.15fr) minmax(0, 1.85fr);
+  gap: 16px;
+}
+.app-shell .kpi-hero-shell {
+  background: rgb(25 27 31 / 8%);
+  border-color: rgb(31 27 24 / 10%);
+}
+.app-shell .kpi-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 26px;
+  background:
+    radial-gradient(380px 240px at 96% 0%, rgb(173 48 55 / 34%), transparent 70%),
+    linear-gradient(155deg, #21242b 0%, #16181d 100%);
+  color: #f6f2eb;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 24px 52px -18px rgb(22 24 29 / 45%);
+}
+.app-shell .kpi-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.app-shell .kpi-eyebrow {
+  color: #cfc6bd;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.app-shell .kpi-hero-value {
+  font-size: clamp(32px, 3vw, 44px);
+  font-weight: 660;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.app-shell .kpi-hero-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.app-shell .kpi-hero-meta {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #cbc2b9;
+}
+.app-shell .kpi-hero-meta b {
+  color: #fff;
+  font-weight: 600;
+}
+.app-shell .kpi-hero-meta small {
+  color: #9e968e;
+  font-size: 11px;
+}
+.app-shell .kpi-sparkbars {
+  display: flex;
+  height: 36px;
+  align-items: flex-end;
+  gap: 5px;
+}
+.app-shell .kpi-sparkbars span {
+  width: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f07b82 0%, #ad3037 100%);
+  opacity: 0.9;
+}
+
+.app-shell .kpi-secondary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.app-shell .dashboard-metric {
+  min-height: 100%;
+  padding: 20px 21px;
+  border: 0;
+  border-radius: 20px;
+}
+.app-shell .metric-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.app-shell .metric-glyph {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--accent);
+}
+.app-shell .metric-glyph svg {
+  width: 15px;
+  height: 15px;
+}
+.app-shell .dashboard-metric strong {
+  font-size: clamp(22px, 2vw, 28px);
+  color: var(--text);
+}
+
+/* Delta Pills & Segmented Controls */
+.app-shell .delta-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app-shell .delta-positive {
+  background: rgb(63 111 82 / 14%);
+  color: #2f6645;
+}
+.app-shell .delta-negative {
+  background: rgb(173 48 55 / 14%);
+  color: #a6242b;
+}
+.app-shell .delta-neutral {
+  background: rgb(113 102 94 / 12%);
+  color: var(--muted);
+}
+.app-shell .kpi-hero .delta-positive {
+  background: rgb(120 214 156 / 16%);
+  color: #9ce6b7;
+}
+.app-shell .kpi-hero .delta-negative {
+  background: rgb(255 128 135 / 18%);
+  color: #ffb1b6;
+}
+.app-shell .kpi-hero .delta-neutral {
+  background: rgb(255 255 255 / 12%);
+  color: #d7cec5;
+}
+
+.app-shell .panel-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.app-shell .admin-panel {
+  padding: 23px 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.app-shell .admin-panel-heading h2,
+.app-shell .dashboard-quick-actions h2 {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+.app-shell .admin-panel-heading p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.app-shell .sales-panel-header {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.app-shell .chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.app-shell .segmented-control {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+.app-shell .segmented-control button {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 320ms var(--motion-ease),
+    color 320ms var(--motion-ease),
+    transform 320ms var(--motion-ease);
+}
+.app-shell .segmented-control button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgb(44 34 27 / 8%);
+}
+
+/* Interactive Flagship Sales Chart */
+.app-shell .sales-chart-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+.app-shell .chart-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .chart-readout strong {
+  color: var(--text);
+}
+.app-shell .sales-chart {
+  height: 220px;
+  grid-template-columns: 54px 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.app-shell .sales-chart-grid {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--subtle);
+}
+.app-shell .sales-chart-columns {
+  padding: 0 6px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(64 49 37 / 7%) 0,
+    rgb(64 49 37 / 7%) 1px,
+    transparent 1px,
+    transparent 25%
+  );
+}
+.app-shell .sales-chart-month {
+  position: relative;
+  padding: 4px 2px 0;
+  border-radius: 12px;
+  outline: 0;
+  cursor: pointer;
+  transition: background-color 320ms var(--motion-ease);
+}
+.app-shell .sales-chart-month.is-hovered {
+  background: rgb(173 48 55 / 4.5%);
+}
+.app-shell .sales-bar {
+  width: min(18px, 34%);
+  min-height: 4px;
+  border-radius: 999px 999px 4px 4px;
+  transform-origin: bottom;
+  transition:
+    transform 360ms var(--motion-ease),
+    opacity 360ms var(--motion-ease);
+}
+.app-shell .sales-bar-current {
+  background: linear-gradient(180deg, #d93640 0%, #9b2229 100%);
+}
+.app-shell .sales-bar-previous {
+  background: rgb(143 132 122 / 34%);
+}
+.app-shell .sales-chart-month.is-hovered .sales-bar-current {
+  transform: scaleY(1.03);
+}
+.app-shell .sales-month-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+.app-shell .chart-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 15;
+  min-width: 158px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 14px;
+  background: #1c1f24;
+  color: #f6f2eb;
+  font-size: 11px;
+  box-shadow: 0 18px 36px -12px rgb(20 22 25 / 40%);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.app-shell .chart-tooltip.align-left {
+  left: 0;
+  transform: none;
+}
+.app-shell .chart-tooltip.align-right {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.app-shell .chart-tooltip strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d6cdc3;
+}
+.app-shell .chart-tooltip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 1.5;
+}
+.app-shell .chart-tooltip b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Inventory Utilization + Stacked Model Bars */
+.app-shell .inventory-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+.app-shell .inventory-total > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.app-shell .inventory-catalog-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+.app-shell .utilization-meter {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.app-shell .utilization-track {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(64 49 37 / 8%);
+}
+.app-shell .utilization-available {
+  background: var(--sage);
+}
+.app-shell .utilization-reserved {
+  background: var(--accent);
+}
+.app-shell .utilization-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.app-shell .utilization-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.app-shell .utilization-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.app-shell .dot-available,
+.app-shell .snapshot-track.stacked .bar-available {
+  background: var(--sage);
+}
+.app-shell .dot-reserved,
+.app-shell .snapshot-track.stacked .bar-reserved {
+  background: var(--accent);
+}
+.app-shell .utilization-alert {
+  margin-left: auto;
+  color: var(--amber);
+  font-weight: 600;
+}
+.app-shell .snapshot-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+.app-shell .snapshot-track.stacked {
+  display: flex;
+  gap: 2px;
+}
+.app-shell .snapshot-model-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.app-shell .snapshot-model-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 550;
+}
+.app-shell .snapshot-model-label small {
+  color: var(--subtle);
+  font-size: 10px;
+}
+.app-shell .vehicle-snapshot-row {
+  grid-template-columns: minmax(90px, 118px) minmax(0, 1fr) 44px;
+}
+
+/* Secondary Analytics Bento: Pipeline + Top Models by Revenue */
+.app-shell .dashboard-analytics-secondary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px;
+}
+.app-shell .pipeline-list,
+.app-shell .model-revenue-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.app-shell .pipeline-row {
+  display: grid;
+  gap: 7px;
+}
+.app-shell .pipeline-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.app-shell .pipeline-row-head strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.app-shell .pipeline-count {
+  color: var(--muted);
+  font-size: 11px;
+}
+.app-shell .pipeline-amount {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .pipeline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.app-shell .tone-positive { background: var(--sage); }
+.app-shell .tone-pending { background: #4a6f94; }
+.app-shell .tone-warning { background: var(--amber); }
+.app-shell .tone-muted { background: var(--subtle); }
+.app-shell .pipeline-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.app-shell .model-revenue-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 145px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.app-shell .model-revenue-meta {
+  display: grid;
+  gap: 2px;
+}
+.app-shell .model-revenue-meta strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.app-shell .model-revenue-meta small {
+  color: var(--subtle);
+  font-size: 10.5px;
+}
+.app-shell .model-revenue-value {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quick Actions Pill Island */
+.app-shell .dashboard-quick-actions {
+  grid-template-columns: 200px minmax(0, 1fr);
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.app-shell .dashboard-quick-actions p {
+  margin: 4px 0 0;
+  color: var(--subtle);
+  font-size: 11px;
+}
+.app-shell .quick-action-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.app-shell .quick-action-pills button {
+  min-height: 40px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  transition:
+    background-color 420ms var(--motion-ease),
+    border-color 420ms var(--motion-ease),
+    color 420ms var(--motion-ease),
+    transform 420ms var(--motion-ease);
+}
+.app-shell .quick-action-pills button:hover {
+  border-color: rgb(173 48 55 / 28%);
+  background: var(--surface);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.app-shell .quick-action-pills button:active {
+  transform: scale(0.98);
+}
+.app-shell .pill-arrow {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(64 49 37 / 6%);
+  font-size: 11px;
+  font-style: normal;
+  transition: transform 420ms var(--motion-ease);
+}
+.app-shell .quick-action-pills button:hover .pill-arrow {
+  transform: translate(1px, -1px);
+}
+
+.app-shell .tabular-cell {
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .operations-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.app-shell .operations-strip span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+/* Dark theme parity for Soft Structuralism + Double-Bezel */
+:root[data-theme="dark"] .app-shell {
+  --page: #0e1116;
+  --surface: #171c23;
+  --surface-soft: #1f2630;
+  --bezel-outer: rgb(255 255 255 / 3%);
+  --bezel-ring: rgb(255 255 255 / 8%);
+  --core-highlight: inset 0 1px 0 rgb(255 255 255 / 7%);
+  --ambient-shadow: 0 24px 56px -18px rgb(0 0 0 / 55%);
+  --border: rgb(255 255 255 / 8%);
+  --border-strong: rgb(255 255 255 / 15%);
+  --text: #eef1f5;
+  --muted: #a3aebc;
+  --subtle: #7c8797;
+  --sage: #5ea379;
+  --amber: #e2a246;
+  background:
+    radial-gradient(960px 540px at 88% -6%, rgb(173 48 55 / 10%), transparent 60%),
+    var(--page);
+}
+:root[data-theme="dark"] .app-shell .topbar {
+  border-color: rgb(255 255 255 / 9%);
+  background: rgb(22 27 34 / 82%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 6%),
+    0 20px 44px -18px rgb(0 0 0 / 60%);
+}
+:root[data-theme="dark"] .app-shell .kpi-hero-shell {
+  background: rgb(255 255 255 / 4%);
+  border-color: rgb(255 255 255 / 9%);
+}
+:root[data-theme="dark"] .app-shell .sales-chart-columns {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 6%) 0,
+    rgb(255 255 255 / 6%) 1px,
+    transparent 1px,
+    transparent 25%
+  );
+}
+:root[data-theme="dark"] .app-shell .utilization-track {
+  background: rgb(255 255 255 / 8%);
+}
+:root[data-theme="dark"] .app-shell .pill-arrow {
+  background: rgb(255 255 255 / 8%);
+}
+:root[data-theme="dark"] .app-shell .delta-positive {
+  background: rgb(94 163 121 / 18%);
+  color: #9de2b8;
+}
+:root[data-theme="dark"] .app-shell .delta-negative {
+  background: rgb(225 78 88 / 18%);
+  color: #ff9ea5;
+}
+:root[data-theme="dark"] .app-shell .dashboard-metric,
+:root[data-theme="dark"] .app-shell .admin-panel,
+:root[data-theme="dark"] .app-shell .dashboard-quick-actions {
+  border: 0;
+  background: var(--surface);
+}
+:root[data-theme="dark"] .app-shell .quick-action-pills button {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--text);
+}
+:root[data-theme="dark"] .app-shell .quick-action-pills button:hover {
+  background: #28313e;
+  border-color: rgb(255 115 125 / 35%);
+  color: #ff969e;
+}
+
+@media (max-width: 1180px) {
+  .app-shell .dashboard-bento-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .dashboard-analytics-secondary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .app-shell .topbar {
+    margin: 10px 12px 0;
+    padding: 0 12px;
+  }
+  .app-shell .content-area {
+    padding: 20px 16px 36px;
+  }
+  .app-shell .dashboard-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .app-shell .kpi-secondary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .dashboard-main-grid,
+  .app-shell .dashboard-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .dashboard-quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .sales-chart {
+    grid-template-columns: 44px 1fr;
+  }
+  .app-shell .model-revenue-row {
+    grid-template-columns: minmax(90px, 118px) minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .dashboard-content > *,
+  .app-shell .bezel-shell,
+  .app-shell .button,
+  .app-shell .cta-pill-icon,
+  .app-shell .sales-bar,
+  .app-shell .quick-action-pills button,
+  .app-shell .pill-arrow {
+    animation: none;
+    transition: none;
+  }
+}
