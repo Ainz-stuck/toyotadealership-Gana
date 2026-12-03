@@ -1,15 +1,18 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { live, staffSignIn, type StaffUser } from "@/app/_lib/dealership-live";
+import { authUnavailable, live, staffSignIn, type StaffUser } from "@/app/_lib/dealership-live";
 
 export default function Login({
   onLogin,
+  initialError = "",
 }: {
   onLogin: (user: StaffUser) => void;
+  initialError?: string;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
+  const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -18,41 +21,74 @@ export default function Login({
       return;
     }
 
-    if (live) {
-      try {
+    setError("");
+    setSubmitting(true);
+    try {
+      if (live) {
         onLogin(await staffSignIn(email.trim(), password));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not sign in.");
+      } else {
+        const name = email.split("@")[0].split(/[._-]/)[0];
+        onLogin({ name: name.charAt(0).toUpperCase() + name.slice(1), role: "Demo user" });
       }
-      return;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not sign in.");
+    } finally {
+      setSubmitting(false);
     }
+  }
 
-    const name = email.split("@")[0].split(/[._-]/)[0];
-    onLogin({ name: name.charAt(0).toUpperCase() + name.slice(1), role: "Demo user" });
+  if (authUnavailable) {
+    return (
+      <main className="login-screen">
+        <section className="login-card" aria-labelledby="login-unavailable-title">
+          <div className="login-brand">
+            <span className="toyota-mark">T</span>
+            <span>
+              TOYOTA <small>DEALER MANAGEMENT SYSTEM</small>
+            </span>
+          </div>
+          <div className="login-heading">
+            <p className="login-eyebrow">Administrator access</p>
+            <h1 id="login-unavailable-title">Sign-in unavailable</h1>
+            <p className="login-intro">Administrator sign-in is not configured for this deployment.</p>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
     <main className="login-screen">
-      <form className="login-card" onSubmit={submit}>
+      <form
+        className="login-card"
+        onSubmit={submit}
+        aria-busy={submitting}
+        aria-labelledby="login-title"
+      >
         <div className="login-brand">
           <span className="toyota-mark">T</span>
           <span>
             TOYOTA <small>DEALER MANAGEMENT SYSTEM</small>
           </span>
         </div>
-        <h1>Sign in</h1>
-        <p className="login-intro">Enter your account details to continue.</p>
+        <div className="login-heading">
+          <p className="login-eyebrow">Administrator access</p>
+          <h1 id="login-title">Sign in</h1>
+          <p className="login-intro">Use your dealership staff account to continue.</p>
+        </div>
         <label className="form-field">
           <span>Email address</span>
           <input
-            autoComplete="username"
+            autoComplete="email"
             type="email"
             value={email}
+            disabled={submitting}
             onChange={(event) => {
               setEmail(event.target.value);
               setError("");
             }}
             placeholder="Enter your email"
+            aria-describedby={error ? "login-error" : undefined}
             required
           />
         </label>
@@ -62,21 +98,28 @@ export default function Login({
             autoComplete="current-password"
             type="password"
             value={password}
+            disabled={submitting}
             onChange={(event) => {
               setPassword(event.target.value);
               setError("");
             }}
             placeholder="Enter your password"
+            aria-describedby={error ? "login-error" : undefined}
             required
           />
         </label>
         {error && (
-          <p className="form-error" role="alert">
+          <p id="login-error" className="form-error" role="alert">
             {error}
           </p>
         )}
-        <button className="button button-primary login-submit" type="submit">
-          Sign in
+        <button className="button button-primary login-submit" type="submit" disabled={submitting}>
+          <span>{submitting ? "Signing in..." : "Sign in"}</span>
+          <span className="login-submit-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
+          </span>
         </button>
       </form>
     </main>

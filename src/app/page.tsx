@@ -15,16 +15,17 @@ import {
   updateRows,
 } from "./_lib/dealership-data";
 import type { DataRow, PageKey } from "./_lib/dealership";
-import { live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
+import { demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
 
 export default function Home() {
   const [activePage, setActivePage] = useState<PageKey>("overview");
   const rows = useSyncExternalStore(subscribeToRows, getRowsSnapshot, getServerRows);
   // Live (Supabase) mode requires a real staff sign-in; demo mode skips it.
-  const [signedIn, setSignedIn] = useState(!live);
+  const [signedIn, setSignedIn] = useState(demoMode);
   const [ready, setReady] = useState(!live);
-  const [userName, setUserName] = useState(live ? "" : "Demo user");
-  const [userRole, setUserRole] = useState(live ? "" : "Demo user");
+  const [userName, setUserName] = useState(demoMode ? "Demo user" : "");
+  const [userRole, setUserRole] = useState(demoMode ? "Demo user" : "");
+  const [restoreError, setRestoreError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -45,7 +46,10 @@ export default function Home() {
           setSignedIn(true);
         }
       })
-      .catch(console.error)
+      .catch((error) => {
+        console.error("Could not restore the staff session.", error);
+        setRestoreError("Could not verify staff access. Please try again.");
+      })
       .finally(() => setReady(true));
   }, []);
 
@@ -196,6 +200,7 @@ export default function Home() {
   if (!signedIn) {
     return (
       <Login
+        initialError={restoreError}
         onLogin={(user) => {
           setUserName(user.name);
           setUserRole(user.role);

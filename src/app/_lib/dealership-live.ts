@@ -3,6 +3,7 @@ import {
   type SupabaseClient,
   type RealtimeChannel,
 } from "@supabase/supabase-js";
+import { resolveAuthMode } from "./auth-mode";
 import type { DataRow, PageKey } from "./dealership";
 import { formatMoney } from "./format";
 
@@ -20,6 +21,9 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const sb: SupabaseClient | null = url && key ? createClient(url, key) : null;
 export const live = sb !== null;
+const authMode = resolveAuthMode(live, process.env.NODE_ENV);
+export const demoMode = authMode === "demo";
+export const authUnavailable = authMode === "unavailable";
 
 // ---------- formatting helpers (DB values <-> the strings the UI uses) ----------
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -340,14 +344,17 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
 // ---------- staff auth ----------
 export type StaffUser = { name: string; role: string };
 async function currentStaff(): Promise<StaffUser | null> {
-  const { data: u } = await sb!.auth.getUser();
+  const { data: u, error: authError } = await sb!.auth.getUser();
+  if (authError?.name === "AuthSessionMissingError") return null;
+  if (authError) throw new Error(authError.message);
   if (!u.user) return null;
-  const { data } = await sb!
+  const { data, error } = await sb!
     .from("staff")
     .select("full_name, role")
     .eq("user_id", u.user.id)
     .eq("status", "Active")
     .maybeSingle();
+  if (error) throw new Error(error.message);
   return data ? { name: data.full_name as string, role: data.role as string } : null;
 }
 export async function staffSignIn(
@@ -356,18 +363,29 @@ export async function staffSignIn(
 ): Promise<StaffUser> {
   const { error } = await sb!.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  const staff = await currentStaff();
-  if (!staff) {
-    await sb!.auth.signOut();
-    throw new Error("This account doesn't have staff access.");
+  try {
+    const staff = await currentStaff();
+    if (!staff) throw new Error("This account doesn't have staff access.");
+    await startLive();
+    return staff;
+  } catch (error) {
+    const { error: signOutError } = await sb!.auth.signOut();
+    if (signOutError) {
+      console.error("Could not clear the rejected staff session.", signOutError);
+      throw new Error("Sign-in failed and the session could not be cleared. Contact an administrator.");
+    }
+    throw error;
   }
-  await startLive();
-  return staff;
 }
 export async function restoreStaff(): Promise<StaffUser | null> {
   if (!sb) return null;
   const staff = await currentStaff();
-  if (staff) await startLive();
+  if (!staff) {
+    const { error } = await sb.auth.signOut();
+    if (error) throw new Error(error.message);
+    return null;
+  }
+  await startLive();
   return staff;
 }
 export async function signOutStaff() {
