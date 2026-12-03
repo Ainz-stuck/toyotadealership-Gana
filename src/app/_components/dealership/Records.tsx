@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
-import NavigationIcon from "./NavigationIcon";
 import { formatMoney, parseAmount } from "../../_lib/format";
+import NavigationIcon from "./NavigationIcon";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
   if (!config.summaryStats?.length) return null;
@@ -10,12 +10,16 @@ export function RecordSummary({ config, rows }: { config: PageConfig; rows: Data
   return (
     <section className="record-summary-grid" aria-label={`${config.title} summary`}>
       {config.summaryStats.map((stat) => (
-        <article className="record-summary-card" key={stat.label}>
-          <div className="record-summary-icon"><NavigationIcon name={stat.icon} /></div>
-          <span>{stat.label}</span>
-          <strong>{stat.value ?? summaryValue(config, stat.label, rows)}</strong>
-          <small>{stat.note}</small>
-        </article>
+        <div className="bezel-shell" key={stat.label}>
+          <article className="bezel-core record-summary-card">
+            <div className="record-summary-icon">
+              <NavigationIcon name={stat.icon} />
+            </div>
+            <span>{stat.label}</span>
+            <strong>{stat.value ?? summaryValue(config, stat.label, rows)}</strong>
+            <small>{stat.note}</small>
+          </article>
+        </div>
       ))}
     </section>
   );
@@ -84,23 +88,27 @@ export function RecordInsights({
 
     return (
       <section className="record-insights-grid" aria-label="Inventory summaries">
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Inventory health</h2><p>Totals from the listed units</p></div></div>
-          <div className="insight-stat-list">
-            <div><span>Available units</span><strong>{available}</strong></div>
-            <div><span>Reserved units</span><strong>{reserved}</strong></div>
-            <div><span>Models marked low stock</span><strong>{lowStock}</strong></div>
-          </div>
-        </article>
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Recent stock updates</h2><p>Latest changes in the inventory list</p></div></div>
-          <div className="insight-row-list">
-            {rows.slice(0, 4).map((row) => (
-              <div key={row.id}><strong>{row.model}</strong><span>{row.updated}</span></div>
-            ))}
-            {!rows.length && <p className="dashboard-empty">No inventory records are available.</p>}
-          </div>
-        </article>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Inventory health</h2><p>Totals from the listed units</p></div></div>
+            <div className="insight-stat-list">
+              <div><span>Available units</span><strong>{available}</strong></div>
+              <div><span>Reserved units</span><strong>{reserved}</strong></div>
+              <div><span>Models marked low stock</span><strong>{lowStock}</strong></div>
+            </div>
+          </article>
+        </div>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Recent stock updates</h2><p>Latest changes in the inventory list</p></div></div>
+            <div className="insight-row-list">
+              {rows.slice(0, 4).map((row) => (
+                <div key={row.id}><strong>{row.model}</strong><span>{row.updated}</span></div>
+              ))}
+              {!rows.length && <p className="dashboard-empty">No inventory records are available.</p>}
+            </div>
+          </article>
+        </div>
       </section>
     );
   }
@@ -114,26 +122,30 @@ export function RecordInsights({
 
     return (
       <section className="record-insights-grid" aria-label="Staff summaries">
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Access by role</h2><p>Roles represented in the staff directory</p></div></div>
-          <div className="insight-row-list">
-            {Object.entries(roleCounts).slice(0, 4).map(([role, count]) => (
-              <div key={role}><strong>{role}</strong><span>{count} {count === 1 ? "member" : "members"}</span></div>
-            ))}
-            {!Object.keys(roleCounts).length && <p className="dashboard-empty">No staff roles are available.</p>}
-          </div>
-        </article>
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Recent staff activity</h2><p>Latest changes across the workspace</p></div></div>
-          <div className="insight-row-list">
-            {activityRows.filter((item) => item.area?.toLowerCase().includes("staff")).slice(0, 4).map((item) => (
-              <div key={item.id}><strong>{item.action}</strong><span>{item.date} · {item.user}</span></div>
-            ))}
-            {!activityRows.some((item) => item.area?.toLowerCase().includes("staff")) && (
-              <p className="dashboard-empty">No staff activity is available.</p>
-            )}
-          </div>
-        </article>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Access by role</h2><p>Roles represented in the staff directory</p></div></div>
+            <div className="insight-row-list">
+              {Object.entries(roleCounts).slice(0, 4).map(([role, count]) => (
+                <div key={role}><strong>{role}</strong><span>{count} {count === 1 ? "member" : "members"}</span></div>
+              ))}
+              {!Object.keys(roleCounts).length && <p className="dashboard-empty">No staff roles are available.</p>}
+            </div>
+          </article>
+        </div>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Recent staff activity</h2><p>Latest changes across the workspace</p></div></div>
+            <div className="insight-row-list">
+              {activityRows.filter((item) => item.area?.toLowerCase().includes("staff")).slice(0, 4).map((item) => (
+                <div key={item.id}><strong>{item.action}</strong><span>{item.date} · {item.user}</span></div>
+              ))}
+              {!activityRows.some((item) => item.area?.toLowerCase().includes("staff")) && (
+                <p className="dashboard-empty">No staff activity is available.</p>
+              )}
+            </div>
+          </article>
+        </div>
       </section>
     );
   }
@@ -147,24 +159,28 @@ export function RecordInsights({
 
     return (
       <section className="record-insights-grid" aria-label="Activity summaries">
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Activity by area</h2><p>Recorded updates by workspace section</p></div></div>
-          <div className="insight-row-list">
-            {Object.entries(areaCounts).map(([area, count]) => (
-              <div key={area}><strong>{area}</strong><span>{count} {count === 1 ? "update" : "updates"}</span></div>
-            ))}
-            {!Object.keys(areaCounts).length && <p className="dashboard-empty">No activity records are available.</p>}
-          </div>
-        </article>
-        <article className="admin-panel insight-panel">
-          <div className="admin-panel-heading"><div><h2>Latest activity</h2><p>Most recent workspace updates</p></div></div>
-          <div className="insight-row-list">
-            {rows.slice(0, 4).map((row) => (
-              <div key={row.id}><strong>{row.action}</strong><span>{row.user} · {row.date} {row.time}</span></div>
-            ))}
-            {!rows.length && <p className="dashboard-empty">No activity records are available.</p>}
-          </div>
-        </article>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Activity by area</h2><p>Recorded updates by workspace section</p></div></div>
+            <div className="insight-row-list">
+              {Object.entries(areaCounts).map(([area, count]) => (
+                <div key={area}><strong>{area}</strong><span>{count} {count === 1 ? "update" : "updates"}</span></div>
+              ))}
+              {!Object.keys(areaCounts).length && <p className="dashboard-empty">No activity records are available.</p>}
+            </div>
+          </article>
+        </div>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading"><div><h2>Latest activity</h2><p>Most recent workspace updates</p></div></div>
+            <div className="insight-row-list">
+              {rows.slice(0, 4).map((row) => (
+                <div key={row.id}><strong>{row.action}</strong><span>{row.user} · {row.date} {row.time}</span></div>
+              ))}
+              {!rows.length && <p className="dashboard-empty">No activity records are available.</p>}
+            </div>
+          </article>
+        </div>
       </section>
     );
   }
@@ -222,15 +238,16 @@ export function RecordTable({
               ))}
               <td className="row-action">
                 <button
-                  className="row-edit"
+                  type="button"
+                  className="row-edit row-edit-pill"
                   onClick={(event) => {
                     event.stopPropagation();
                     onEdit(row);
                   }}
                 >
-                  Edit
+                  <span>Edit</span>
+                  <span aria-hidden="true">↗</span>
                 </button>
-                <span aria-hidden="true">→</span>
               </td>
             </tr>
           ))}
@@ -320,56 +337,59 @@ export function RecordDialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section
-        ref={dialogRef}
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dialog-title"
-      >
-        <div className="dialog-heading">
-          <div>
-            <p className="eyebrow">{row ? "RECORD DETAILS" : "NEW RECORD"}</p>
-            <h2 id="dialog-title">{row ? "Edit record" : config.actionLabel}</h2>
-          </div>
-          <button className="icon-button dialog-close" onClick={onClose} aria-label="Close dialog">
-            ×
-          </button>
-        </div>
-        <form onSubmit={submit}>
-          <div className="dialog-fields">
-            {config.fields.map((field) => (
-              <label className="form-field" key={field.key}>
-                <span>{field.label}</span>
-                <input
-                  value={values[field.key] ?? ""}
-                  placeholder={field.placeholder}
-                  onChange={(event) => {
-                    setValues({ ...values, [field.key]: event.target.value });
-                  }}
-                />
-              </label>
-            ))}
-            {config.statuses && (
-              <label className="form-field">
-                <span>Status</span>
-                <select value={status} onChange={(event) => setStatus(event.target.value)}>
-                  {config.statuses.map((item) => <option key={item}>{item}</option>)}
-                </select>
-              </label>
-            )}
-          </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions">
-            <button type="button" className="button button-outline" onClick={onClose} disabled={submitting}>
-              Cancel
-            </button>
-            <button type="submit" className="button button-primary" disabled={submitting}>
-              {submitting ? "Saving..." : row ? "Save changes" : "Create record"}
+      <div className="bezel-shell dialog-bezel">
+        <section
+          ref={dialogRef}
+          className="bezel-core dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dialog-title"
+        >
+          <div className="dialog-heading">
+            <div>
+              <p className="eyebrow">{row ? "Record details" : "New record"}</p>
+              <h2 id="dialog-title">{row ? "Edit record" : config.actionLabel}</h2>
+            </div>
+            <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close dialog">
+              ×
             </button>
           </div>
-        </form>
-      </section>
+          <form onSubmit={submit}>
+            <div className="dialog-fields">
+              {config.fields.map((field) => (
+                <label className="form-field" key={field.key}>
+                  <span>{field.label}</span>
+                  <input
+                    value={values[field.key] ?? ""}
+                    placeholder={field.placeholder}
+                    onChange={(event) => {
+                      setValues({ ...values, [field.key]: event.target.value });
+                    }}
+                  />
+                </label>
+              ))}
+              {config.statuses && (
+                <label className="form-field">
+                  <span>Status</span>
+                  <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                    {config.statuses.map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="dialog-actions">
+              <button type="button" className="button button-outline" onClick={onClose} disabled={submitting}>
+                Cancel
+              </button>
+              <button type="submit" className="button button-primary cta-pill" disabled={submitting}>
+                <span>{submitting ? "Saving..." : row ? "Save changes" : "Create record"}</span>
+                <span className="cta-pill-icon" aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

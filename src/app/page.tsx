@@ -388,19 +388,21 @@ export default function Home() {
             <section className="records-page">
               <div className="records-heading">
                 <div>
+                  <span className="eyebrow">Dealership workspace</span>
                   <h1>{config.title}</h1>
                   <p>{config.description}</p>
                 </div>
                 {config.actionLabel && !(live && activePage === "activity") && (
                   <button
-                    className="button button-primary"
+                    className="button button-primary cta-pill"
+                    type="button"
                     onClick={() => {
                       setEditingRow(null);
                       setDialogOpen(true);
                     }}
                   >
-                    <span className="plus-mark">+</span>
-                    {config.actionLabel}
+                    <span>{config.actionLabel}</span>
+                    <span className="cta-pill-icon" aria-hidden="true">+</span>
                   </button>
                 )}
               </div>
@@ -410,77 +412,81 @@ export default function Home() {
                   salesRows={rows.sales ?? []}
                   customerCount={rows.customers?.length ?? 0}
                   vehicleCount={rows.vehicles?.length ?? 0}
+                  inventoryRows={rows.units ?? []}
+                  vehicles={rows.vehicles ?? []}
                 />
               ) : (
                 <>
                   <RecordSummary config={config} rows={currentRows} />
-                  <div className="records-panel">
-                    <div className="records-toolbar">
-                      <div className="record-table-heading">
-                        <h2>{config.tableTitle ?? config.title}</h2>
-                        <span>{visibleRows.length} records</span>
-                      </div>
-                      <div className="table-tools">
-                        <label className="table-search">
-                          <span>⌕</span>
-                          <input
-                            aria-label={`Search ${config.title}`}
-                            placeholder="Search records"
-                            value={search}
-                            onChange={(event) => {
-                              setSearch(event.target.value);
-                              setTablePage(1);
-                            }}
-                          />
-                        </label>
-                        {config.statusKey && (
-                          <select
-                            className="filter-select"
-                            aria-label="Filter by status"
-                            value={statusFilter}
-                            onChange={(event) => {
-                              setStatusFilter(event.target.value);
-                              setTablePage(1);
-                            }}
+                  <div className="bezel-shell">
+                    <div className="bezel-core records-panel">
+                      <div className="records-toolbar">
+                        <div className="record-table-heading">
+                          <h2>{config.tableTitle ?? config.title}</h2>
+                          <span>{visibleRows.length} records</span>
+                        </div>
+                        <div className="table-tools">
+                          <label className="table-search">
+                            <span>⌕</span>
+                            <input
+                              aria-label={`Search ${config.title}`}
+                              placeholder="Search records"
+                              value={search}
+                              onChange={(event) => {
+                                setSearch(event.target.value);
+                                setTablePage(1);
+                              }}
+                            />
+                          </label>
+                          {config.statusKey && (
+                            <select
+                              className="filter-select"
+                              aria-label="Filter by status"
+                              value={statusFilter}
+                              onChange={(event) => {
+                                setStatusFilter(event.target.value);
+                                setTablePage(1);
+                              }}
+                            >
+                              <option>All statuses</option>
+                              {config.statuses?.map((status) => <option key={status}>{status}</option>)}
+                            </select>
+                          )}
+                          <button
+                            className="button button-outline export-button"
+                            onClick={exportRows}
                           >
-                            <option>All statuses</option>
-                            {config.statuses?.map((status) => <option key={status}>{status}</option>)}
-                          </select>
-                        )}
-                        <button
-                          className="button button-outline export-button"
-                          onClick={exportRows}
-                        >
-                          <span>↓</span> Export
-                        </button>
+                            <span>↓</span> Export
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    <RecordTable
-                      config={config}
-                      rows={pageRows}
-                      onEdit={(row) => {
-                        setEditingRow(row);
-                        setDialogOpen(true);
-                      }}
-                    />
-                    <div className="table-footer">
-                      <span>Showing {firstVisibleRow}–{lastVisibleRow} of {visibleRows.length} matching records</span>
-                      <div>
-                        <button
-                          disabled={safePage <= 1}
-                          aria-label="Previous page"
-                          onClick={() => setTablePage(Math.max(1, safePage - 1))}
-                        >
-                          ‹
-                        </button>
-                        <span className="page-number" aria-live="polite">{safePage} / {pageCount}</span>
-                        <button
-                          disabled={safePage >= pageCount}
-                          aria-label="Next page"
-                          onClick={() => setTablePage(Math.min(pageCount, safePage + 1))}
-                        >
-                          ›
-                        </button>
+                      <RecordTable
+                        config={config}
+                        rows={pageRows}
+                        onEdit={(row) => {
+                          setEditingRow(row);
+                          setDialogOpen(true);
+                        }}
+                      />
+                      <div className="table-footer">
+                        <span>Showing {firstVisibleRow}–{lastVisibleRow} of {visibleRows.length} matching records</span>
+                        <div>
+                          <button
+                            disabled={safePage <= 1}
+                            aria-label="Previous page"
+                            onClick={() => setTablePage(Math.max(1, safePage - 1))}
+                          >
+                            ‹
+                          </button>
+                          <span className="page-number" aria-live="polite">{safePage} / {pageCount}</span>
+                          <button
+                            disabled={safePage >= pageCount}
+                            aria-label="Next page"
+                            onClick={() => setTablePage(Math.min(pageCount, safePage + 1))}
+                          >
+                            ›
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
