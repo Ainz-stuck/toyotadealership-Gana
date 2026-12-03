@@ -17,6 +17,34 @@ import {
 import type { DataRow, PageKey } from "./_lib/dealership";
 import { demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
 
+const THEME_KEY = "toyota-admin-theme";
+const themeListeners = new Set<() => void>();
+
+function subscribeTheme(listener: () => void) {
+  themeListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === THEME_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    themeListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getThemeSnapshot(): "light" | "dark" {
+  return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+}
+
+function getServerThemeSnapshot(): "light" | "dark" {
+  return "light";
+}
+
+function updateStoredTheme(next: "light" | "dark") {
+  window.localStorage.setItem(THEME_KEY, next);
+  themeListeners.forEach((listener) => listener());
+}
+
 export default function Home() {
   const [activePage, setActivePage] = useState<PageKey>("overview");
   const rows = useSyncExternalStore(subscribeToRows, getRowsSnapshot, getServerRows);
@@ -31,20 +59,14 @@ export default function Home() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<DataRow | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
   const [notice, setNotice] = useState("");
   const [tablePage, setTablePage] = useState(1);
   const searchRef = useRef<HTMLInputElement>(null);
   const pageSize = 5;
 
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("toyota-admin-theme");
-    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
-  }, []);
-
-  useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("toyota-admin-theme", theme);
   }, [theme]);
 
   useEffect(() => {
@@ -321,7 +343,7 @@ export default function Home() {
               type="button"
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
               title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+              onClick={() => updateStoredTheme(theme === "dark" ? "light" : "dark")}
             >
               <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
               <span className="theme-toggle-label">{theme === "dark" ? "Light" : "Dark"}</span>

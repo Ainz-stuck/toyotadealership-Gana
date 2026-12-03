@@ -8,7 +8,9 @@ import type { DataRow, PageKey } from "./dealership";
 import { formatMoney } from "./format";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
-type R = Record<string, any>;
+type R = Record<string, unknown>;
+const str = (v: unknown) => (v == null ? "" : String(v));
+const optStr = (v: unknown) => (typeof v === "string" ? v : null);
 type Ctx = { salesByName: Map<string, number> };
 type Mapper = {
   table: string;
@@ -47,7 +49,7 @@ const toIso = (s?: string) => {
   const d = new Date(s ?? "");
   return s && !isNaN(+d) ? ymd(d) : null;
 };
-const contactOf = (r: R) => r.email ?? r.phone ?? "";
+const contactOf = (r: R) => str(r.email ?? r.phone);
 const contactPatch = (c?: string) => {
   const v = (c ?? "").trim();
   return v.includes("@") ? { email: v } : v ? { phone: v } : {};
@@ -72,13 +74,13 @@ function parseWhen(s: string) {
 }
 const when = (r: R) =>
   [
-    r.preferred_date
-      ? asDate(r.preferred_date).toLocaleDateString("en-US", {
+    optStr(r.preferred_date)
+      ? asDate(optStr(r.preferred_date)!).toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
         })
       : "",
-    r.preferred_time ?? "",
+    str(r.preferred_time),
   ]
     .filter(Boolean)
     .join(", ") || "—";
@@ -89,13 +91,13 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "vehicles",
     order: "updated_at",
     from: (r) => ({
-      id: r.id,
-      vehicle: r.model,
-      stock: r.stock_no ?? "",
-      type: r.category,
-      status: r.status,
+      id: str(r.id),
+      vehicle: str(r.model),
+      stock: str(r.stock_no),
+      type: str(r.category),
+      status: str(r.status),
       price: money(r.price),
-      updated: fmt(r.updated_at),
+      updated: fmt(optStr(r.updated_at)),
     }),
     to: (v, isNew) => ({
       model: v.vehicle,
@@ -110,13 +112,13 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "units",
     order: "updated_at",
     from: (r) => ({
-      id: r.id,
-      model: r.model,
-      year: String(r.year),
-      available: String(r.available),
-      reserved: String(r.reserved),
-      status: r.status,
-      updated: fmt(r.updated_at),
+      id: str(r.id),
+      model: str(r.model),
+      year: str(r.year),
+      available: str(r.available),
+      reserved: str(r.reserved),
+      status: str(r.status),
+      updated: fmt(optStr(r.updated_at)),
     }),
     to: (v) => ({
       model: v.model,
@@ -130,17 +132,15 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "customers",
     order: "created_at",
     from: (r, c) => {
-      const n =
-        c.salesByName.get(
-          `${r.first_name} ${r.last_name}`.trim().toLowerCase(),
-        ) ?? 0;
+      const fullName = `${str(r.first_name)} ${str(r.last_name)}`.trim();
+      const n = c.salesByName.get(fullName.toLowerCase()) ?? 0;
       return {
-        id: r.id,
-        customer: `${r.first_name} ${r.last_name}`.trim(),
+        id: str(r.id),
+        customer: fullName,
         contact: contactOf(r),
         location: [r.city, r.province].filter(Boolean).join(", "),
-        status: r.status,
-        lastVisit: fmt(r.last_visit),
+        status: str(r.status),
+        lastVisit: fmt(optStr(r.last_visit)),
         purchases: n ? `${n} vehicle${n > 1 ? "s" : ""}` : "None",
       };
     },
@@ -164,13 +164,13 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "sales",
     order: "created_at",
     from: (r) => ({
-      id: r.id,
-      reference: r.reference,
-      customer: r.customer_name,
-      vehicle: r.vehicle_name,
-      date: fmt(r.sale_date),
-      dateIso: r.sale_date,
-      status: r.status,
+      id: str(r.id),
+      reference: str(r.reference),
+      customer: str(r.customer_name),
+      vehicle: str(r.vehicle_name),
+      date: fmt(optStr(r.sale_date)),
+      dateIso: str(r.sale_date),
+      status: str(r.status),
       amount: money(r.amount),
     }),
     to: (v) => ({
@@ -186,13 +186,13 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "staff",
     order: "created_at",
     from: (r) => ({
-      id: r.id,
-      staff: r.full_name,
-      email: r.email,
-      role: r.role,
-      department: r.department ?? "",
-      status: r.status,
-      lastActive: fmt(r.last_active),
+      id: str(r.id),
+      staff: str(r.full_name),
+      email: str(r.email),
+      role: str(r.role),
+      department: str(r.department),
+      status: str(r.status),
+      lastActive: fmt(optStr(r.last_active)),
     }),
     to: (v) => ({
       full_name: v.staff,
@@ -206,19 +206,20 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "activity_log",
     order: "created_at",
     from: (r) => {
-      const d = new Date(r.created_at);
+      const createdAt = optStr(r.created_at);
+      const d = new Date(createdAt ?? "");
       const today = ymd(d) === ymd(new Date());
       return {
-        id: r.id,
-        action: r.action,
-        user: r.actor_name,
-        area: r.area,
-        date: today ? "Today" : fmt(r.created_at),
+        id: str(r.id),
+        action: str(r.action),
+        user: str(r.actor_name),
+        area: str(r.area),
+        date: today ? "Today" : fmt(createdAt),
         time: d.toLocaleTimeString("en-US", {
           hour: "numeric",
           minute: "2-digit",
         }),
-        status: r.status,
+        status: str(r.status),
       };
     },
   },
@@ -226,12 +227,12 @@ const maps: Partial<Record<PageKey, Mapper>> = {
     table: "test_drives",
     order: "created_at",
     from: (r) => ({
-      id: r.id,
-      customer: r.customer_name,
-      vehicle: r.vehicle_name,
+      id: str(r.id),
+      customer: str(r.customer_name),
+      vehicle: str(r.vehicle_name),
       date: when(r),
-      advisor: r.advisor_name ?? "Unassigned",
-      status: r.status,
+      advisor: optStr(r.advisor_name) ?? "Unassigned",
+      status: str(r.status),
       contact: contactOf(r),
     }),
     to: (v) => ({
