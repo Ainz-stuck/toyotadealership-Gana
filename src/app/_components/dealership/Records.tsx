@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
 import { formatMoney, parseAmount } from "../../_lib/format";
+import { statusClass } from "../../_lib/live-helpers";
 import NavigationIcon from "./NavigationIcon";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
@@ -263,22 +264,6 @@ export function RecordTable({
       </table>
     </div>
   );
-}
-
-function statusClass(status: string) {
-  const value = status.toLowerCase();
-  if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {
-    return "status-positive";
-  }
-  if (["reserved", "processing", "scheduled", "invited", "low stock"].includes(value)) {
-    return "status-pending";
-  }
-  if (["sold", "suspended", "cancelled", "review needed", "reschedule"].includes(value)) {
-    return "status-muted";
-  }
-  if (value === "new") return "status-blue";
-  if (value === "follow-up") return "status-orange";
-  return "status-neutral";
 }
 
 export function RecordDialog({

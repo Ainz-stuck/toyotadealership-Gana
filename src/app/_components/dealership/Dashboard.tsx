@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import type { DataRow, PageKey } from "../../_lib/dealership";
 import { formatMoney } from "../../_lib/format";
+import { statusClass } from "../../_lib/live-helpers";
 import { buildDashboardAnalytics } from "../../_lib/sales-series";
+import {
+  DealPipelineCard,
+  ModelStockList,
+  TopModelsCard,
+} from "./AnalyticsPanels";
 import NavigationIcon from "./NavigationIcon";
 import SalesPerformanceChart, { formatDeltaLabel } from "./SalesPerformanceChart";
 
@@ -50,11 +56,6 @@ export default function Dashboard({
         months,
       }),
     [recentSales, inventoryRows, testDriveRequests, vehicles, months],
-  );
-
-  const maxModelTotal = Math.max(
-    1,
-    ...analytics.inventory.models.map((m) => m.total),
   );
 
   return (
@@ -261,122 +262,22 @@ export default function Dashboard({
               </div>
             </div>
 
-            <div className="vehicle-snapshot-list">
-              {analytics.inventory.models.map((item) => (
-                <div className="vehicle-snapshot-row" key={item.id}>
-                  <div className="snapshot-model-label">
-                    <span>{item.model}</span>
-                    {item.year && <small>{item.year}</small>}
-                  </div>
-                  <div className="snapshot-track stacked" aria-hidden="true">
-                    <i
-                      className="bar-available"
-                      style={{
-                        width: `${(item.available / maxModelTotal) * 100}%`,
-                      }}
-                    />
-                    <i
-                      className="bar-reserved"
-                      style={{
-                        width: `${(item.reserved / maxModelTotal) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <strong>
-                    {item.available}/{item.total}
-                  </strong>
-                </div>
-              ))}
-              {!analytics.inventory.models.length && (
-                <p className="dashboard-empty">
-                  No inventory records are available.
-                </p>
-              )}
-            </div>
+            <ModelStockList models={analytics.inventory.models} />
           </article>
         </div>
       </section>
 
       <section className="dashboard-analytics-secondary" aria-label="Pipeline and model revenue">
-        <div className="bezel-shell">
-          <article className="bezel-core admin-panel">
-            <div className="admin-panel-heading">
-              <div>
-                <h2>Deal pipeline</h2>
-                <p>Status mix by volume and share</p>
-              </div>
-              <button
-                className="text-link"
-                type="button"
-                onClick={() => onNavigate("sales")}
-              >
-                Transactions ↗
-              </button>
-            </div>
-            <div className="pipeline-list">
-              {analytics.pipeline.map((bucket) => (
-                <div className="pipeline-row" key={bucket.status}>
-                  <div className="pipeline-row-head">
-                    <span className={`pipeline-dot tone-${bucket.tone}`} />
-                    <strong>{bucket.status}</strong>
-                    <span className="pipeline-count">
-                      {bucket.count} ({bucket.sharePct}%)
-                    </span>
-                    <b className="pipeline-amount">
-                      {formatMoney(bucket.revenue)}
-                    </b>
-                  </div>
-                  <div className="snapshot-track" aria-hidden="true">
-                    <i
-                      className={`pipeline-fill tone-${bucket.tone}`}
-                      style={{ width: `${bucket.sharePct}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-        </div>
-
-        <div className="bezel-shell">
-          <article className="bezel-core admin-panel">
-            <div className="admin-panel-heading">
-              <div>
-                <h2>Top models by revenue</h2>
-                <p>Share of non-cancelled vehicle sales</p>
-              </div>
-              <button
-                className="text-link"
-                type="button"
-                onClick={() => onNavigate("vehicles")}
-              >
-                Catalog ↗
-              </button>
-            </div>
-            <div className="model-revenue-list">
-              {analytics.topModels.map((item) => (
-                <div className="model-revenue-row" key={item.model}>
-                  <div className="model-revenue-meta">
-                    <strong>{item.model}</strong>
-                    <small>
-                      {item.deals} {item.deals === 1 ? "deal" : "deals"} ·{" "}
-                      {item.sharePct}%
-                    </small>
-                  </div>
-                  <div className="snapshot-track" aria-hidden="true">
-                    <i style={{ width: `${item.sharePct}%` }} />
-                  </div>
-                  <b className="model-revenue-value">
-                    {formatMoney(item.revenue)}
-                  </b>
-                </div>
-              ))}
-              {!analytics.topModels.length && (
-                <p className="dashboard-empty">No sales data is available.</p>
-              )}
-            </div>
-          </article>
-        </div>
+        <DealPipelineCard
+          pipeline={analytics.pipeline}
+          onAction={() => onNavigate("sales")}
+          actionLabel="Transactions ↗"
+        />
+        <TopModelsCard
+          topModels={analytics.topModels}
+          onAction={() => onNavigate("vehicles")}
+          actionLabel="Catalog ↗"
+        />
       </section>
 
       <div className="bezel-shell">
@@ -462,7 +363,7 @@ export default function Dashboard({
                       <td className="tabular-cell">{sale.amount || "—"}</td>
                       <td>
                         <span
-                          className={`status-badge ${dashboardStatus(sale.status)}`}
+                          className={`status-badge ${statusClass(sale.status ?? "")}`}
                         >
                           {sale.status || "Pending"}
                         </span>
@@ -524,11 +425,4 @@ export default function Dashboard({
       </section>
     </div>
   );
-}
-
-function dashboardStatus(status = "") {
-  const value = status.toLowerCase();
-  if (value === "completed") return "status-positive";
-  if (value === "processing" || value === "pending") return "status-pending";
-  return "status-neutral";
 }

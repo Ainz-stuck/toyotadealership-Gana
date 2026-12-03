@@ -12,6 +12,22 @@ export type Mapper = {
 export const str = (v: unknown) => (v == null ? "" : String(v));
 export const optStr = (v: unknown) => (typeof v === "string" ? v : null);
 
+export function statusClass(status: string) {
+  const value = status.toLowerCase();
+  if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {
+    return "status-positive";
+  }
+  if (["reserved", "processing", "scheduled", "invited", "low stock", "on order"].includes(value)) {
+    return "status-pending";
+  }
+  if (["sold", "suspended", "cancelled", "review needed", "reschedule"].includes(value)) {
+    return "status-muted";
+  }
+  if (value === "new") return "status-blue";
+  if (value === "follow-up") return "status-orange";
+  return "status-neutral";
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 export const ymd = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

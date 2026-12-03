@@ -143,7 +143,7 @@ export default function SalesPerformanceChart({
 
         <div
           className="sales-chart"
-          role="img"
+          role="region"
           aria-label={`Monthly ${metric} comparison for the last ${months} months`}
         >
           <div className="sales-chart-grid" aria-hidden="true">
@@ -153,6 +153,7 @@ export default function SalesPerformanceChart({
           </div>
           <div
             className="sales-chart-columns"
+            data-months={months}
             style={{
               gridTemplateColumns: `repeat(${months}, minmax(0, 1fr))`,
             }}
@@ -206,11 +207,17 @@ export default function SalesPerformanceChart({
                   <div className="sales-bar-pair">
                     <span
                       className="sales-bar sales-bar-previous"
-                      style={{ height: `${prevHeight}%` }}
+                      style={{
+                        height: `${prevHeight}%`,
+                        minHeight: prevVal > 0 ? 4 : 0,
+                      }}
                     />
                     <span
                       className="sales-bar sales-bar-current"
-                      style={{ height: `${curHeight}%` }}
+                      style={{
+                        height: `${curHeight}%`,
+                        minHeight: curVal > 0 ? 4 : 0,
+                      }}
                     />
                   </div>
                   <span className="sales-month-label">{point.month}</span>

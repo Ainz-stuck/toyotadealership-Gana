@@ -6,6 +6,7 @@ import {
   contactPatch,
   num,
   parseWhen,
+  statusClass,
 } from "../src/app/_lib/live-helpers.ts";
 
 test("contactPatch clears the opposite contact field", () => {
@@ -90,4 +91,15 @@ test("live mappers handle null columns and contact updates", () => {
   );
   assert.equal(activityRow.date, "—");
   assert.equal(activityRow.time, "—");
+});
+
+test("statusClass maps operational statuses to semantic badge classes", () => {
+  assert.equal(statusClass("Completed"), "status-positive");
+  assert.equal(statusClass("In stock"), "status-positive");
+  assert.equal(statusClass("Low stock"), "status-pending");
+  assert.equal(statusClass("On order"), "status-pending");
+  assert.equal(statusClass("Cancelled"), "status-muted");
+  assert.equal(statusClass("New"), "status-blue");
+  assert.equal(statusClass("Follow-up"), "status-orange");
+  assert.equal(statusClass("Unknown"), "status-neutral");
 });

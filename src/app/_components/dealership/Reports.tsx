@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import type { DataRow, PageKey } from "../../_lib/dealership";
 import { formatMoney } from "../../_lib/format";
+import { statusClass } from "../../_lib/live-helpers";
 import { buildDashboardAnalytics } from "../../_lib/sales-series";
+import {
+  DealPipelineCard,
+  ModelStockList,
+  TopModelsCard,
+} from "./AnalyticsPanels";
 import SalesPerformanceChart, { formatDeltaLabel } from "./SalesPerformanceChart";
 
 export default function Reports({
@@ -35,10 +41,6 @@ export default function Reports({
     [salesRows, inventoryRows, vehicles, months],
   );
 
-  const maxModelTotal = Math.max(
-    1,
-    ...analytics.inventory.models.map((m) => m.total),
-  );
   const catalogStatuses = ["Available", "Reserved", "In service", "Sold"].map(
     (status) => ({
       status,
@@ -165,38 +167,12 @@ export default function Reports({
               onMetricChange={setMetric}
             />
 
-            <div className="bezel-shell">
-              <article className="bezel-core admin-panel report-models">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2>Sales by model</h2>
-                    <p>Revenue share across non-cancelled deals</p>
-                  </div>
-                </div>
-                <div className="model-revenue-list">
-                  {analytics.topModels.map((item) => (
-                    <div className="model-revenue-row" key={item.model}>
-                      <div className="model-revenue-meta">
-                        <strong>{item.model}</strong>
-                        <small>
-                          {item.deals} {item.deals === 1 ? "deal" : "deals"} ·{" "}
-                          {item.sharePct}%
-                        </small>
-                      </div>
-                      <div className="snapshot-track" aria-hidden="true">
-                        <i style={{ width: `${item.sharePct}%` }} />
-                      </div>
-                      <b className="model-revenue-value">
-                        {formatMoney(item.revenue)}
-                      </b>
-                    </div>
-                  ))}
-                  {analytics.topModels.length === 0 && (
-                    <p className="dashboard-empty">No sales data is available.</p>
-                  )}
-                </div>
-              </article>
-            </div>
+            <TopModelsCard
+              topModels={analytics.topModels}
+              title="Sales by model"
+              subtitle="Revenue share across non-cancelled deals"
+              className="report-models"
+            />
           </section>
 
           <div className="bezel-shell">
@@ -234,7 +210,9 @@ export default function Reports({
                         <td>{sale.vehicle || "—"}</td>
                         <td>{sale.date || "—"}</td>
                         <td>
-                          <span className="status-badge report-status">
+                          <span
+                            className={`status-badge ${statusClass(sale.status ?? "")}`}
+                          >
                             {sale.status || "Pending"}
                           </span>
                         </td>
@@ -255,38 +233,10 @@ export default function Reports({
           </div>
 
           <section className="report-footer-grid">
-            <div className="bezel-shell">
-              <article className="bezel-core admin-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2>Deal pipeline</h2>
-                    <p>Transaction status breakdown</p>
-                  </div>
-                </div>
-                <div className="pipeline-list">
-                  {analytics.pipeline.map((bucket) => (
-                    <div className="pipeline-row" key={bucket.status}>
-                      <div className="pipeline-row-head">
-                        <span className={`pipeline-dot tone-${bucket.tone}`} />
-                        <strong>{bucket.status}</strong>
-                        <span className="pipeline-count">
-                          {bucket.count} ({bucket.sharePct}%)
-                        </span>
-                        <b className="pipeline-amount">
-                          {formatMoney(bucket.revenue)}
-                        </b>
-                      </div>
-                      <div className="snapshot-track" aria-hidden="true">
-                        <i
-                          className={`pipeline-fill tone-${bucket.tone}`}
-                          style={{ width: `${bucket.sharePct}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            </div>
+            <DealPipelineCard
+              pipeline={analytics.pipeline}
+              subtitle="Transaction status breakdown"
+            />
 
             <div className="bezel-shell">
               <article className="bezel-core admin-panel report-period-summary">
@@ -367,37 +317,8 @@ export default function Reports({
                     <p>Available vs reserved units by model</p>
                   </div>
                 </div>
-                <div className="vehicle-snapshot-list" style={{ marginTop: 18 }}>
-                  {analytics.inventory.models.map((item) => (
-                    <div className="vehicle-snapshot-row" key={item.id}>
-                      <div className="snapshot-model-label">
-                        <span>{item.model}</span>
-                        {item.year && <small>{item.year}</small>}
-                      </div>
-                      <div className="snapshot-track stacked" aria-hidden="true">
-                        <i
-                          className="bar-available"
-                          style={{
-                            width: `${(item.available / maxModelTotal) * 100}%`,
-                          }}
-                        />
-                        <i
-                          className="bar-reserved"
-                          style={{
-                            width: `${(item.reserved / maxModelTotal) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <strong>
-                        {item.available}/{item.total}
-                      </strong>
-                    </div>
-                  ))}
-                  {!analytics.inventory.models.length && (
-                    <p className="dashboard-empty">
-                      No inventory records are available.
-                    </p>
-                  )}
+                <div style={{ marginTop: 18 }}>
+                  <ModelStockList models={analytics.inventory.models} />
                 </div>
               </article>
             </div>
@@ -464,7 +385,9 @@ export default function Reports({
                         <td className="tabular-cell">{row.available || "0"}</td>
                         <td className="tabular-cell">{row.reserved || "0"}</td>
                         <td>
-                          <span className="status-badge report-status">
+                          <span
+                            className={`status-badge ${statusClass(row.status ?? "")}`}
+                          >
                             {row.status || "In stock"}
                           </span>
                         </td>
