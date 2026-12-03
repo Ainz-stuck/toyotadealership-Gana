@@ -76,4 +76,18 @@ test("live mappers handle null columns and contact updates", () => {
   assert.equal(vehicleRow.stock, "");
   assert.equal(vehicleRow.updated, "—");
   assert.equal(vehicleRow.price, "PHP 2150000");
+
+  const activityRow = maps.activity.from(
+    {
+      id: "a-1",
+      action: "Signed in",
+      actor_name: "Ana",
+      area: "Auth",
+      created_at: null,
+      status: "Complete",
+    },
+    { salesByName: new Map() },
+  );
+  assert.equal(activityRow.date, "—");
+  assert.equal(activityRow.time, "—");
 });

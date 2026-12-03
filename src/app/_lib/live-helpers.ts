@@ -214,17 +214,20 @@ export function buildLiveMaps(
       from: (r) => {
         const createdAt = optStr(r.created_at);
         const d = new Date(createdAt ?? "");
-        const today = ymd(d) === ymd(new Date());
+        const valid = !isNaN(+d);
+        const today = valid && ymd(d) === ymd(new Date());
         return {
           id: str(r.id),
           action: str(r.action),
           user: str(r.actor_name),
           area: str(r.area),
-          date: today ? "Today" : fmt(createdAt),
-          time: d.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-          }),
+          date: today ? "Today" : fmt(valid ? createdAt : null),
+          time: valid
+            ? d.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            : "—",
           status: str(r.status),
         };
       },

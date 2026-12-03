@@ -23,6 +23,7 @@ const maps = buildLiveMaps(money);
 
 // ---------- store (same shape the UI already subscribes to) ----------
 const ACTIVITY_LIMIT = 500;
+let sessionVersion = 0;
 let rawByPage: Partial<Record<PageKey, RawRow[]>> = {};
 let rows: Rows = {};
 const subs = new Set<() => void>();
@@ -65,8 +66,10 @@ async function fetchPage(page: PageKey) {
 }
 
 export async function refreshRows(onlyPages?: PageKey[]) {
+  const version = sessionVersion;
   const pages = onlyPages ?? (Object.keys(maps) as PageKey[]);
   const raw = await Promise.all(pages.map(fetchPage));
+  if (version !== sessionVersion) return;
   pages.forEach((p, i) => {
     rawByPage[p] = raw[i];
   });
@@ -89,6 +92,7 @@ const queue = (page: PageKey) => {
   }, 300);
 };
 async function startLive() {
+  sessionVersion += 1;
   await refreshRows();
   if (channel) return;
   let c = sb!.channel("admin-live");
@@ -182,6 +186,7 @@ export async function restoreStaff(): Promise<StaffUser | null> {
 }
 export async function signOutStaff() {
   if (!sb) return;
+  sessionVersion += 1;
   clearTimeout(timer);
   pendingPages.clear();
   if (channel) {
