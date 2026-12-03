@@ -43,6 +43,7 @@ export default function Home() {
   const [importOpen, setImportOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<DataRow | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [notice, setNotice] = useState("");
   const [tablePage, setTablePage] = useState(1);
   const [showArchived, setShowArchived] = useState(false);
@@ -54,6 +55,16 @@ export default function Home() {
   const [savedViewName, setSavedViewName] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const pageSize = 5;
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("toyota-admin-theme");
+    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("toyota-admin-theme", theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!live) return;
@@ -132,6 +143,16 @@ export default function Home() {
       active = false;
     };
   }, [activePage, isRecordPage, signedIn]);
+
+  async function handleLogout() {
+    try {
+      if (live) await signOutStaff();
+      setSignedIn(false);
+      setSidebarOpen(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+    }
+  }
 
   function navigate(page: PageKey) {
     setActivePage(page);
@@ -506,15 +527,21 @@ export default function Home() {
               {pendingTestDrives > 0 && <span />}
             </button>
             <button
-              className="top-profile"
-              aria-label={`Signed in as ${profileName}; select to sign out`}
-              onClick={async () => {
-                if (live) await signOutStaff();
-                setSignedIn(false);
-              }}
+              className="theme-toggle"
+              type="button"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
             >
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+              <span className="theme-toggle-label">{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
+            <div className="top-profile">
               <span className="top-profile-avatar">{profileInitials}</span>
               <span className="top-profile-info"><strong>{profileName}</strong><small>{userRole}</small></span>
+            </div>
+            <button className="logout-button" type="button" onClick={() => void handleLogout()}>
+              <span aria-hidden="true">↪</span><span>Logout</span>
             </button>
           </div>
         </header>
