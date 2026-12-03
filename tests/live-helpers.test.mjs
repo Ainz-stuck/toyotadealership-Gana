@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildLiveMaps,
+  cat,
+  contactPatch,
+  num,
+  parseWhen,
+} from "../src/app/_lib/live-helpers.ts";
+
+test("contactPatch clears the opposite contact field", () => {
+  assert.deepEqual(contactPatch("ana@toyota.ph"), {
+    email: "ana@toyota.ph",
+    phone: null,
+  });
+  assert.deepEqual(contactPatch("09171234567"), {
+    email: null,
+    phone: "09171234567",
+  });
+  assert.deepEqual(contactPatch("   "), { email: null, phone: null });
+});
+
+test("parseWhen handles Today, month-day strings, and fallback text", () => {
+  const now = new Date(2026, 11, 4);
+  assert.deepEqual(parseWhen("Today, 1:30 PM", now), {
+    preferred_date: "2026-12-04",
+    preferred_time: "1:30 PM",
+  });
+  assert.deepEqual(parseWhen("Nov 29, 11:30 AM", now), {
+    preferred_date: "2026-11-29",
+    preferred_time: "11:30 AM",
+  });
+  assert.deepEqual(parseWhen("Next week", now), {
+    preferred_date: null,
+    preferred_time: "Next week",
+  });
+});
+
+test("num and cat normalize formatted prices and body types", () => {
+  assert.equal(num("₱1,298,000.50"), 1298000.5);
+  assert.equal(num("$38,450"), 38450);
+  assert.equal(num(""), null);
+  assert.equal(cat("Truck"), "Pickup");
+  assert.equal(cat("suv"), "SUV");
+  assert.equal(cat("Coupe"), "Other");
+});
+
+test("live mappers handle null columns and contact updates", () => {
+  const maps = buildLiveMaps((n) => (n == null ? "—" : `PHP ${n}`));
+  const customerPayload = maps.customers.to(
+    {
+      customer: "Maria Santos",
+      contact: "09175550101",
+      location: "Makati, Metro Manila",
+      status: "Active",
+      lastVisit: "Nov 22, 2025",
+    },
+    false,
+  );
+  assert.equal(customerPayload.email, null);
+  assert.equal(customerPayload.phone, "09175550101");
+  assert.equal(customerPayload.last_visit, "2025-11-22");
+
+  const vehicleRow = maps.vehicles.from(
+    {
+      id: "v-1",
+      model: "RAV4",
+      stock_no: null,
+      category: "SUV",
+      status: "Available",
+      price: 2150000,
+      updated_at: null,
+    },
+    { salesByName: new Map() },
+  );
+  assert.equal(vehicleRow.stock, "");
+  assert.equal(vehicleRow.updated, "—");
+  assert.equal(vehicleRow.price, "PHP 2150000");
+});

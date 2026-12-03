@@ -19,6 +19,7 @@ import { demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/deal
 
 const THEME_KEY = "toyota-admin-theme";
 const themeListeners = new Set<() => void>();
+let memoryTheme: "light" | "dark" = "light";
 
 function subscribeTheme(listener: () => void) {
   themeListeners.add(listener);
@@ -33,7 +34,11 @@ function subscribeTheme(listener: () => void) {
 }
 
 function getThemeSnapshot(): "light" | "dark" {
-  return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  try {
+    return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return memoryTheme;
+  }
 }
 
 function getServerThemeSnapshot(): "light" | "dark" {
@@ -41,7 +46,12 @@ function getServerThemeSnapshot(): "light" | "dark" {
 }
 
 function updateStoredTheme(next: "light" | "dark") {
-  window.localStorage.setItem(THEME_KEY, next);
+  memoryTheme = next;
+  try {
+    window.localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // Keep the in-memory theme if storage writes are blocked.
+  }
   themeListeners.forEach((listener) => listener());
 }
 
@@ -114,9 +124,10 @@ export default function Home() {
     return matchesSearch && matchesStatus;
   });
   const pageCount = Math.max(1, Math.ceil(visibleRows.length / pageSize));
-  const pageRows = visibleRows.slice((tablePage - 1) * pageSize, tablePage * pageSize);
-  const firstVisibleRow = visibleRows.length === 0 ? 0 : (tablePage - 1) * pageSize + 1;
-  const lastVisibleRow = Math.min(tablePage * pageSize, visibleRows.length);
+  const safePage = Math.min(tablePage, pageCount);
+  const pageRows = visibleRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const firstVisibleRow = visibleRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const lastVisibleRow = Math.min(safePage * pageSize, visibleRows.length);
   const profileName = userName;
   const profileInitials =
     userName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
@@ -455,17 +466,17 @@ export default function Home() {
                       <span>Showing {firstVisibleRow}–{lastVisibleRow} of {visibleRows.length} matching records</span>
                       <div>
                         <button
-                          disabled={tablePage <= 1}
+                          disabled={safePage <= 1}
                           aria-label="Previous page"
-                          onClick={() => setTablePage((page) => Math.max(1, page - 1))}
+                          onClick={() => setTablePage(Math.max(1, safePage - 1))}
                         >
                           ‹
                         </button>
-                        <span className="page-number" aria-live="polite">{tablePage} / {pageCount}</span>
+                        <span className="page-number" aria-live="polite">{safePage} / {pageCount}</span>
                         <button
-                          disabled={tablePage >= pageCount}
+                          disabled={safePage >= pageCount}
                           aria-label="Next page"
-                          onClick={() => setTablePage((page) => Math.min(pageCount, page + 1))}
+                          onClick={() => setTablePage(Math.min(pageCount, safePage + 1))}
                         >
                           ›
                         </button>

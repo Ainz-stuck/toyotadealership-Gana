@@ -1,0 +1,254 @@
+import type { DataRow, PageKey } from "./dealership";
+
+export type RawRow = Record<string, unknown>;
+export type Ctx = { salesByName: Map<string, number> };
+export type Mapper = {
+  table: string;
+  order: string;
+  from: (r: RawRow, c: Ctx) => DataRow;
+  to?: (v: Record<string, string>, isNew: boolean) => RawRow;
+};
+
+export const str = (v: unknown) => (v == null ? "" : String(v));
+export const optStr = (v: unknown) => (typeof v === "string" ? v : null);
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const ymd = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const asDate = (s: string) => new Date(s.length === 10 ? `${s}T00:00:00` : s);
+const fmt = (s?: string | null) =>
+  s
+    ? asDate(s).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "—";
+
+export const num = (s?: string) => {
+  const n = parseFloat(String(s ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : null;
+};
+
+export const toIso = (s?: string) => {
+  const d = new Date(s ?? "");
+  return s && !isNaN(+d) ? ymd(d) : null;
+};
+
+export const contactOf = (r: RawRow) => str(r.email ?? r.phone);
+
+export const contactPatch = (c?: string) => {
+  const v = (c ?? "").trim();
+  if (!v) return { email: null, phone: null };
+  return v.includes("@") ? { email: v, phone: null } : { email: null, phone: v };
+};
+
+const CATS = ["SUV", "Sedan", "Pickup", "MPV", "Hatchback", "Van", "Other"];
+export const cat = (s?: string) => {
+  const t = (s ?? "").trim().toLowerCase();
+  return /truck|pick/.test(t)
+    ? "Pickup"
+    : (CATS.find((c) => c.toLowerCase() === t) ?? "Other");
+};
+
+export function parseWhen(s: string, now = new Date()) {
+  const i = s.indexOf(",");
+  const d = (i < 0 ? s : s.slice(0, i)).trim();
+  const t = i < 0 ? "" : s.slice(i + 1).trim();
+  if (/^today$/i.test(d))
+    return { preferred_date: ymd(now), preferred_time: t || null };
+  const parsed =
+    d && !isNaN(+new Date(d))
+      ? new Date(
+          /\b\d{4}\b/.test(d)
+            ? d.length === 10
+              ? `${d}T00:00:00`
+              : d
+            : `${d} ${now.getFullYear()}`,
+        )
+      : null;
+  return parsed && !isNaN(+parsed)
+    ? { preferred_date: ymd(parsed), preferred_time: t || null }
+    : { preferred_date: null, preferred_time: s.trim() || null };
+}
+
+export const when = (r: RawRow) => {
+  const prefDate = optStr(r.preferred_date);
+  return (
+    [
+      prefDate
+        ? asDate(prefDate).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          })
+        : "",
+      str(r.preferred_time),
+    ]
+      .filter(Boolean)
+      .join(", ") || "—"
+  );
+};
+
+export function buildLiveMaps(
+  money: (n: unknown) => string,
+): Partial<Record<PageKey, Mapper>> {
+  return {
+    vehicles: {
+      table: "vehicles",
+      order: "updated_at",
+      from: (r) => ({
+        id: str(r.id),
+        vehicle: str(r.model),
+        stock: str(r.stock_no),
+        type: str(r.category),
+        status: str(r.status),
+        price: money(r.price),
+        updated: fmt(optStr(r.updated_at)),
+      }),
+      to: (v, isNew) => ({
+        model: v.vehicle,
+        stock_no: v.stock?.trim() || null,
+        category: cat(v.type),
+        price: num(v.price),
+        status: v.status,
+        ...(isNew ? { year: new Date().getFullYear() } : {}),
+      }),
+    },
+    units: {
+      table: "units",
+      order: "updated_at",
+      from: (r) => ({
+        id: str(r.id),
+        model: str(r.model),
+        year: str(r.year),
+        available: str(r.available),
+        reserved: str(r.reserved),
+        status: str(r.status),
+        updated: fmt(optStr(r.updated_at)),
+      }),
+      to: (v) => ({
+        model: v.model,
+        year: parseInt(v.year) || new Date().getFullYear(),
+        available: parseInt(v.available) || 0,
+        reserved: parseInt(v.reserved) || 0,
+        status: v.status,
+      }),
+    },
+    customers: {
+      table: "customers",
+      order: "created_at",
+      from: (r, c) => {
+        const fullName = `${str(r.first_name)} ${str(r.last_name)}`.trim();
+        const n = c.salesByName.get(fullName.toLowerCase()) ?? 0;
+        return {
+          id: str(r.id),
+          customer: fullName,
+          contact: contactOf(r),
+          location: [r.city, r.province].filter(Boolean).join(", "),
+          status: str(r.status),
+          lastVisit: fmt(optStr(r.last_visit)),
+          purchases: n ? `${n} vehicle${n > 1 ? "s" : ""}` : "None",
+        };
+      },
+      to: (v) => {
+        const [first, ...rest] = (v.customer ?? "").trim().split(/\s+/);
+        const [city, ...prov] = (v.location ?? "")
+          .split(",")
+          .map((s) => s.trim());
+        return {
+          first_name: first || "Unknown",
+          last_name: rest.join(" "),
+          ...contactPatch(v.contact),
+          city: city || null,
+          province: prov.join(", ") || null,
+          status: v.status,
+          last_visit: toIso(v.lastVisit),
+        };
+      },
+    },
+    sales: {
+      table: "sales",
+      order: "created_at",
+      from: (r) => ({
+        id: str(r.id),
+        reference: str(r.reference),
+        customer: str(r.customer_name),
+        vehicle: str(r.vehicle_name),
+        date: fmt(optStr(r.sale_date)),
+        dateIso: str(r.sale_date),
+        status: str(r.status),
+        amount: money(r.amount),
+      }),
+      to: (v) => ({
+        reference: v.reference,
+        customer_name: v.customer,
+        vehicle_name: v.vehicle,
+        ...(toIso(v.date) ? { sale_date: toIso(v.date) } : {}),
+        status: v.status,
+        amount: num(v.amount) ?? 0,
+      }),
+    },
+    staff: {
+      table: "staff",
+      order: "created_at",
+      from: (r) => ({
+        id: str(r.id),
+        staff: str(r.full_name),
+        email: str(r.email),
+        role: str(r.role),
+        department: str(r.department),
+        status: str(r.status),
+        lastActive: fmt(optStr(r.last_active)),
+      }),
+      to: (v) => ({
+        full_name: v.staff,
+        email: (v.email ?? "").trim().toLowerCase(),
+        role: v.role || "Sales advisor",
+        department: v.department || null,
+        status: v.status,
+      }),
+    },
+    activity: {
+      table: "activity_log",
+      order: "created_at",
+      from: (r) => {
+        const createdAt = optStr(r.created_at);
+        const d = new Date(createdAt ?? "");
+        const today = ymd(d) === ymd(new Date());
+        return {
+          id: str(r.id),
+          action: str(r.action),
+          user: str(r.actor_name),
+          area: str(r.area),
+          date: today ? "Today" : fmt(createdAt),
+          time: d.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+          status: str(r.status),
+        };
+      },
+    },
+    "test-drives": {
+      table: "test_drives",
+      order: "created_at",
+      from: (r) => ({
+        id: str(r.id),
+        customer: str(r.customer_name),
+        vehicle: str(r.vehicle_name),
+        date: when(r),
+        advisor: optStr(r.advisor_name) ?? "Unassigned",
+        status: str(r.status),
+        contact: contactOf(r),
+      }),
+      to: (v) => ({
+        customer_name: v.customer,
+        vehicle_name: v.vehicle,
+        ...parseWhen(v.date ?? ""),
+        advisor_name: v.advisor && v.advisor !== "Unassigned" ? v.advisor : null,
+        ...contactPatch(v.contact),
+        status: v.status,
+      }),
+    },
+  };
+}

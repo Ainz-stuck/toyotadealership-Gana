@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
 import NavigationIcon from "./NavigationIcon";
-import { formatMoney } from "../../_lib/format";
+import { formatMoney, parseAmount } from "../../_lib/format";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
   if (!config.summaryStats?.length) return null;
@@ -30,9 +30,9 @@ function summaryValue(config: PageConfig, label: string, rows: DataRow[]) {
     return String(countStatus(label));
   }
   if (config.title === "Units inventory") {
-    if (label === "Total units") return String(rows.reduce((total, row) => total + numericValue(row.available) + numericValue(row.reserved), 0));
-    if (label === "Available units") return String(rows.reduce((total, row) => total + numericValue(row.available), 0));
-    if (label === "Reserved units") return String(rows.reduce((total, row) => total + numericValue(row.reserved), 0));
+    if (label === "Total units") return String(rows.reduce((total, row) => total + parseAmount(row.available) + parseAmount(row.reserved), 0));
+    if (label === "Available units") return String(rows.reduce((total, row) => total + parseAmount(row.available), 0));
+    if (label === "Reserved units") return String(rows.reduce((total, row) => total + parseAmount(row.reserved), 0));
     return String(countStatus(label));
   }
   if (config.title === "Customers") {
@@ -41,7 +41,7 @@ function summaryValue(config: PageConfig, label: string, rows: DataRow[]) {
   }
   if (config.title === "Sales & transactions") {
     const completed = rows.filter((row) => row.status?.toLowerCase() === "completed");
-    const revenue = completed.reduce((total, row) => total + numericValue(row.amount), 0);
+    const revenue = completed.reduce((total, row) => total + parseAmount(row.amount), 0);
     if (label === "Total revenue") return formatMoney(revenue);
     if (label === "Completed sales") return String(completed.length);
     if (label === "Pending transactions") {
@@ -78,8 +78,8 @@ export function RecordInsights({
   activityRows: DataRow[];
 }) {
   if (page === "units") {
-    const available = rows.reduce((total, row) => total + numericValue(row.available), 0);
-    const reserved = rows.reduce((total, row) => total + numericValue(row.reserved), 0);
+    const available = rows.reduce((total, row) => total + parseAmount(row.available), 0);
+    const reserved = rows.reduce((total, row) => total + parseAmount(row.reserved), 0);
     const lowStock = rows.filter((row) => row.status?.toLowerCase() === "low stock").length;
 
     return (
@@ -170,10 +170,6 @@ export function RecordInsights({
   }
 
   return null;
-}
-
-function numericValue(value = "") {
-  return Number(value.replace(/[^\d.-]/g, "")) || 0;
 }
 
 export function RecordTable({
@@ -277,7 +273,7 @@ export function RecordDialog({
   config: PageConfig;
   row: DataRow | null;
   onClose: () => void;
-  onSave: (values: Record<string, string>, status: string) => void;
+  onSave: (values: Record<string, string>, status: string) => void | Promise<void>;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -285,6 +281,7 @@ export function RecordDialog({
   );
   const [status, setStatus] = useState(row?.[config.statusKey ?? ""] ?? config.statuses?.[0] ?? "");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -301,13 +298,19 @@ export function RecordDialog({
     };
   }, [onClose]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     if (config.fields.some((field) => !values[field.key]?.trim())) {
       setError("Complete each field before saving.");
       return;
     }
-    onSave(values, status);
+    setSubmitting(true);
+    try {
+      await onSave(values, status);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -358,11 +361,11 @@ export function RecordDialog({
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
-            <button type="button" className="button button-outline" onClick={onClose}>
+            <button type="button" className="button button-outline" onClick={onClose} disabled={submitting}>
               Cancel
             </button>
-            <button type="submit" className="button button-primary">
-              {row ? "Save changes" : "Create record"}
+            <button type="submit" className="button button-primary" disabled={submitting}>
+              {submitting ? "Saving..." : row ? "Save changes" : "Create record"}
             </button>
           </div>
         </form>

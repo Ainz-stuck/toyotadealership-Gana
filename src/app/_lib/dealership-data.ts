@@ -1,4 +1,5 @@
 import { live, getLiveRows, subscribeLive } from "@/app/_lib/dealership-live";
+import { formatMoney } from "./format";
 import type {
   DataRow,
   NavigationIcon as NavigationIconName,
@@ -69,7 +70,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       },
       { key: "stock", label: "Stock number", placeholder: "e.g. TY-2408" },
       { key: "type", label: "Body type", placeholder: "SUV, sedan, truck..." },
-      { key: "price", label: "Listed price", placeholder: "e.g. $38,450" },
+      { key: "price", label: "Listed price", placeholder: "e.g. 38,450" },
     ],
     statusKey: "status",
     dateKey: "updated",
@@ -193,7 +194,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       },
       { key: "customer", label: "Customer", placeholder: "Customer name" },
       { key: "vehicle", label: "Vehicle", placeholder: "Vehicle model" },
-      { key: "amount", label: "Sale amount", placeholder: "e.g. $34,250" },
+      { key: "amount", label: "Sale amount", placeholder: "e.g. 34,250" },
     ],
     statusKey: "status",
     dateKey: "date",
@@ -318,7 +319,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2408",
       type: "SUV",
       status: "Available",
-      price: "$38,450",
+      price: formatMoney(38450),
       updated: "Today",
     },
     {
@@ -327,7 +328,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2396",
       type: "Sedan",
       status: "Reserved",
-      price: "$34,120",
+      price: formatMoney(34120),
       updated: "Today",
     },
     {
@@ -336,7 +337,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2388",
       type: "Truck",
       status: "Available",
-      price: "$42,890",
+      price: formatMoney(42890),
       updated: "Yesterday",
     },
     {
@@ -345,7 +346,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2371",
       type: "SUV",
       status: "In service",
-      price: "$27,650",
+      price: formatMoney(27650),
       updated: "Nov 25, 2025",
     },
     {
@@ -354,7 +355,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2364",
       type: "Hatchback",
       status: "Available",
-      price: "$36,280",
+      price: formatMoney(36280),
       updated: "Nov 24, 2025",
     },
     {
@@ -363,7 +364,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       stock: "TY-2352",
       type: "SUV",
       status: "Sold",
-      price: "$46,790",
+      price: formatMoney(46790),
       updated: "Nov 22, 2025",
     },
   ],
@@ -469,7 +470,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "RAV4 Hybrid XSE",
       date: "Nov 28, 2025",
       status: "Completed",
-      amount: "$38,450",
+      amount: formatMoney(38450),
     },
     {
       id: "s2",
@@ -478,7 +479,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Camry XLE",
       date: "Nov 28, 2025",
       status: "Processing",
-      amount: "$34,120",
+      amount: formatMoney(34120),
     },
     {
       id: "s3",
@@ -487,7 +488,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Tacoma TRD Sport",
       date: "Nov 27, 2025",
       status: "Completed",
-      amount: "$42,890",
+      amount: formatMoney(42890),
     },
     {
       id: "s4",
@@ -496,7 +497,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Prius Limited",
       date: "Nov 26, 2025",
       status: "Pending",
-      amount: "$36,280",
+      amount: formatMoney(36280),
     },
     {
       id: "s5",
@@ -505,7 +506,7 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       vehicle: "Corolla Cross LE",
       date: "Nov 25, 2025",
       status: "Completed",
-      amount: "$27,650",
+      amount: formatMoney(27650),
     },
   ],
   staff: [

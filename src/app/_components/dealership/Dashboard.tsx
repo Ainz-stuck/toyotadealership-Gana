@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { DataRow, PageKey } from "../../_lib/dealership";
+import { parseAmount } from "../../_lib/format";
 import { buildSalesSeries } from "../../_lib/sales-series";
 import NavigationIcon from "./NavigationIcon";
 
@@ -37,8 +38,9 @@ export default function Dashboard({
   const months = salesPeriod === "Last 3 months" ? 3 : 6;
   const series = useMemo(() => buildSalesSeries(recentSales, months), [recentSales, months]);
   const inventorySnapshot = inventoryRows.map((row) => ({
+    id: row.id,
     model: row.model ?? "Model",
-    units: numericValue(row.available) + numericValue(row.reserved),
+    units: parseAmount(row.available) + parseAmount(row.reserved),
   }));
   const inventoryTotal = inventorySnapshot.reduce((total, item) => total + item.units, 0);
   const salesSnapshot = recentSales.reduce<Record<string, number>>((totals, sale) => {
@@ -134,7 +136,7 @@ export default function Dashboard({
           </div>
           <div className="vehicle-snapshot-list">
             {inventorySnapshot.map((item) => (
-              <div className="vehicle-snapshot-row" key={item.model}>
+              <div className="vehicle-snapshot-row" key={item.id}>
                 <span>{item.model}</span>
                 <div className="snapshot-track" aria-hidden="true">
                   <i style={{ width: `${inventoryTotal ? (item.units / inventoryTotal) * 100 : 0}%` }} />
@@ -246,8 +248,4 @@ function dashboardStatus(status = "") {
   if (value === "completed") return "status-positive";
   if (value === "processing" || value === "pending") return "status-pending";
   return "status-neutral";
-}
-
-function numericValue(value = "") {
-  return Number(value.replace(/[^\d.-]/g, "")) || 0;
 }
