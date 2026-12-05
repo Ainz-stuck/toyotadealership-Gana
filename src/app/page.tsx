@@ -14,7 +14,7 @@ import {
   subscribeToRows,
   updateRows,
 } from "./_lib/dealership-data";
-import type { DataRow, PageKey } from "./_lib/dealership";
+import type { Column, DataRow, PageKey } from "./_lib/dealership";
 import { deleteRow, demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
 import { formatMoney, parseAmount } from "./_lib/format";
 
@@ -155,13 +155,10 @@ export default function Home() {
     setSidebarOpen(false);
   }
 
-  function exportRows() {
-    if (!config) return;
+  function downloadCsv(columns: Column[], sourceRows: DataRow[], filename: string, message: string) {
     const csvRows = [
-      config.columns.map((column) => column.label),
-      ...visibleRows.map((row) =>
-        config.columns.map((column) => row[column.key] ?? ""),
-      ),
+      columns.map((column) => column.label),
+      ...sourceRows.map((row) => columns.map((column) => row[column.key] ?? "")),
     ];
     const csv = csvRows
       .map((line) => line.map((value) => `"${value.replace(/"/g, '""')}"`).join(","))
@@ -170,48 +167,59 @@ export default function Home() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${activePage}.csv`;
+    link.download = filename;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Your CSV export is ready.");
+    setNotice(message);
+  }
+
+  function exportRows() {
+    if (!config) return;
+    downloadCsv(config.columns, visibleRows, `${activePage}.csv`, "Your CSV export is ready.");
   }
 
   function exportInventory() {
     const inventoryConfig = pageConfig.vehicles;
     if (!inventoryConfig) return;
-    const csvRows = [
-      inventoryConfig.columns.map((column) => column.label),
-      ...(rows.vehicles ?? []).map((row) =>
-        inventoryConfig.columns.map((column) => row[column.key] ?? ""),
-      ),
-    ];
-    const csv = csvRows
-      .map((line) => line.map((value) => `"${value.replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "vehicles.csv";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Your vehicle export is ready.");
+    downloadCsv(inventoryConfig.columns, rows.vehicles ?? [], "vehicles.csv", "Your vehicle export is ready.");
   }
 
   const isReadOnlyActivity = live && activePage === "activity";
 
+  function isOwnStaffRow(row: DataRow) {
+    return userStaffId
+      ? row.id === userStaffId
+      : row.staff.trim().toLowerCase() === userName.trim().toLowerCase();
+  }
+
   function canDeleteRow(row: DataRow) {
     if (isReadOnlyActivity) return false;
-    if (activePage === "staff") {
-      return userStaffId
-        ? row.id !== userStaffId
-        : row.staff.trim().toLowerCase() !== userName.trim().toLowerCase();
-    }
-    return true;
+    return activePage === "staff" ? !isOwnStaffRow(row) : true;
+  }
+
+  function closeDialog() {
+    setDialogOpen(false);
+    setEditingRow(null);
+  }
+
+  function demoActivityEntry(action: string, area: string): DataRow {
+    return {
+      id: `activity-${Date.now()}`,
+      action,
+      user: profileName,
+      area,
+      date: "Today",
+      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      status: "Complete",
+    };
   }
 
   async function saveRecord(values: Record<string, string>, status: string) {
     if (!config || isReadOnlyActivity) return;
+    if (activePage === "staff" && editingRow && isOwnStaffRow(editingRow) && status !== "Active") {
+      setNotice("Your active signed-in staff account cannot be deactivated.");
+      return;
+    }
     const trimmed = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, value.trim()]),
     );
@@ -226,8 +234,7 @@ export default function Home() {
         setNotice(error instanceof Error ? error.message : "Could not save this record.");
         return;
       }
-      setDialogOpen(false);
-      setEditingRow(null);
+      closeDialog();
       setNotice(editingRow ? "Record updated." : "Record added.");
       return;
     }
@@ -249,15 +256,10 @@ export default function Home() {
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
       ...(config.dateKey && !formatted[config.dateKey] ? { [config.dateKey]: editingRow?.[config.dateKey] || now } : {}),
     };
-    const activityEntry: DataRow = {
-      id: `activity-${Date.now()}`,
-      action: `${editingRow ? "Updated" : "Added"} ${config.title.toLowerCase()}`,
-      user: profileName,
-      area: config.title,
-      date: "Today",
-      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-      status: "Complete",
-    };
+    const activityEntry = demoActivityEntry(
+      `${editingRow ? "Updated" : "Added"} ${config.title.toLowerCase()}`,
+      config.title,
+    );
     try {
       updateRows((current) => {
         const next = {
@@ -274,8 +276,7 @@ export default function Home() {
       setNotice("Your changes could not be saved in this browser.");
       return;
     }
-    setDialogOpen(false);
-    setEditingRow(null);
+    closeDialog();
     setNotice(editingRow ? "Record updated." : "Record added.");
   }
 
@@ -288,22 +289,11 @@ export default function Home() {
         setNotice(error instanceof Error ? error.message : "Could not delete this record.");
         return;
       }
-      if (editingRow?.id === row.id) {
-        setDialogOpen(false);
-        setEditingRow(null);
-      }
+      if (editingRow?.id === row.id) closeDialog();
       setNotice("Record deleted.");
       return;
     }
-    const activityEntry: DataRow = {
-      id: `activity-${Date.now()}`,
-      action: `Deleted ${config.title.toLowerCase()}`,
-      user: profileName,
-      area: config.title,
-      date: "Today",
-      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-      status: "Complete",
-    };
+    const activityEntry = demoActivityEntry(`Deleted ${config.title.toLowerCase()}`, config.title);
     try {
       updateRows((current) => {
         const next = {
@@ -318,10 +308,7 @@ export default function Home() {
       setNotice("Your changes could not be saved in this browser.");
       return;
     }
-    if (editingRow?.id === row.id) {
-      setDialogOpen(false);
-      setEditingRow(null);
-    }
+    if (editingRow?.id === row.id) closeDialog();
     setNotice("Record deleted.");
   }
 
@@ -544,7 +531,6 @@ export default function Home() {
                         readOnly={isReadOnlyActivity}
                         canDelete={canDeleteRow}
                         onEdit={(row) => {
-                          if (isReadOnlyActivity) return;
                           setEditingRow(row);
                           setDialogOpen(true);
                         }}
@@ -590,10 +576,7 @@ export default function Home() {
               ? "Active signed-in staff account cannot be deleted."
               : undefined
           }
-          onClose={() => {
-            setDialogOpen(false);
-            setEditingRow(null);
-          }}
+          onClose={closeDialog}
           onSave={saveRecord}
           onDelete={editingRow ? () => deleteRecord(editingRow) : undefined}
         />

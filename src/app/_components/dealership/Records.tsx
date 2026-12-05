@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { DataRow, Field, PageConfig, PageKey } from "../../_lib/dealership";
+import type { DataRow, PageConfig, PageKey } from "../../_lib/dealership";
 import { formatMoney, parseAmount } from "../../_lib/format";
-import { statusClass } from "../../_lib/live-helpers";
+import { statusClass, validateFields } from "../../_lib/live-helpers";
 import NavigationIcon from "./NavigationIcon";
 
 export function RecordSummary({ config, rows }: { config: PageConfig; rows: DataRow[] }) {
@@ -336,39 +336,6 @@ export function RecordTable({
   );
 }
 
-function validateFields(fields: Field[], values: Record<string, string>) {
-  for (const field of fields) {
-    const raw = (values[field.key] ?? "").trim();
-    if (field.required !== false && !raw) {
-      return "Complete all required fields before saving.";
-    }
-    if (!raw) continue;
-    if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
-      return `Enter a valid ${field.label.toLowerCase()}.`;
-    }
-    if (field.type === "number") {
-      const value = Number(raw);
-      if (!Number.isFinite(value)) {
-        return `${field.label} must be a valid number.`;
-      }
-      if (field.min !== undefined && value < field.min) {
-        return `${field.label} must be at least ${field.min}.`;
-      }
-      if (field.max !== undefined && value > field.max) {
-        return `${field.label} must be at most ${field.max}.`;
-      }
-    }
-    if (field.key === "price" || field.key === "amount") {
-      const cleaned = raw.replace(/[^0-9.-]/g, "");
-      const value = Number(cleaned);
-      if (!/\d/.test(cleaned) || !Number.isFinite(value) || value < 0) {
-        return `${field.label} must be a valid non-negative amount.`;
-      }
-    }
-  }
-  return "";
-}
-
 export function RecordDialog({
   config,
   row,
@@ -399,13 +366,20 @@ export function RecordDialog({
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const closeRef = useRef(onClose);
+  const submittingRef = useRef(submitting);
+
+  useEffect(() => {
+    closeRef.current = onClose;
+    submittingRef.current = submitting;
+  }, [onClose, submitting]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.querySelector<HTMLElement>("input, select, button")?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !submitting) onClose();
+      if (event.key === "Escape" && !submittingRef.current) closeRef.current();
     }
 
     window.addEventListener("keydown", handleKeyDown);
@@ -413,7 +387,7 @@ export function RecordDialog({
       window.removeEventListener("keydown", handleKeyDown);
       previousFocus?.focus();
     };
-  }, [onClose, submitting]);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -479,7 +453,7 @@ export function RecordDialog({
                 <label className="form-field" key={field.key}>
                   <span>{field.label}</span>
                   <input
-                    type={field.type ?? "text"}
+                    type={field.type === "date" ? "text" : (field.type ?? "text")}
                     min={field.min}
                     max={field.max}
                     value={values[field.key] ?? ""}

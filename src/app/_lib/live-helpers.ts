@@ -1,4 +1,4 @@
-import type { DataRow, PageKey } from "./dealership";
+import type { DataRow, Field, PageKey } from "./dealership";
 
 export type RawRow = Record<string, unknown>;
 export type Ctx = { salesByName: Map<string, number> };
@@ -46,10 +46,52 @@ export const num = (s?: string) => {
   return Number.isFinite(n) ? n : null;
 };
 
-export const toIso = (s?: string) => {
-  const d = new Date(s ?? "");
-  return s && !isNaN(+d) ? ymd(d) : null;
+export const toIso = (s?: string, now = new Date()) => {
+  const v = (s ?? "").trim();
+  if (!v) return null;
+  if (/^today$/i.test(v)) return ymd(now);
+  if (/^yesterday$/i.test(v)) {
+    return ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  }
+  const d = new Date(v);
+  return !isNaN(+d) ? ymd(d) : null;
 };
+
+export function validateFields(fields: Field[], values: Record<string, string>) {
+  for (const field of fields) {
+    const raw = (values[field.key] ?? "").trim();
+    if (field.required !== false && !raw) {
+      return "Complete all required fields before saving.";
+    }
+    if (!raw) continue;
+    if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+      return `Enter a valid ${field.label.toLowerCase()}.`;
+    }
+    if (field.type === "date" && !toIso(raw)) {
+      return `Enter a valid ${field.label.toLowerCase()} (e.g. Nov 28, 2026).`;
+    }
+    if (field.type === "number") {
+      const value = Number(raw);
+      if (!Number.isFinite(value)) {
+        return `${field.label} must be a valid number.`;
+      }
+      if (field.min !== undefined && value < field.min) {
+        return `${field.label} must be at least ${field.min}.`;
+      }
+      if (field.max !== undefined && value > field.max) {
+        return `${field.label} must be at most ${field.max}.`;
+      }
+    }
+    if (field.key === "price" || field.key === "amount") {
+      const cleaned = raw.replace(/[^0-9.-]/g, "");
+      const value = Number(cleaned);
+      if (!/\d/.test(cleaned) || !Number.isFinite(value) || value < 0) {
+        return `${field.label} must be a valid non-negative amount.`;
+      }
+    }
+  }
+  return "";
+}
 
 export const contactOf = (r: RawRow) => str(r.email ?? r.phone);
 

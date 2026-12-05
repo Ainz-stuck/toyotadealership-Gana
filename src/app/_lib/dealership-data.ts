@@ -7,6 +7,8 @@ import type {
   PageKey,
 } from "./dealership";
 
+const MAX_MODEL_YEAR = new Date().getFullYear() + 1;
+
 export const navigation: {
   group: string;
   items: { key: PageKey; label: string; glyph: NavigationIconName }[];
@@ -75,7 +77,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         type: "number",
         required: false,
         min: 1990,
-        max: 2030,
+        max: MAX_MODEL_YEAR,
       },
       { key: "stock", label: "Stock number", placeholder: "e.g. TY-2408" },
       { key: "type", label: "Body type", placeholder: "SUV, sedan, truck..." },
@@ -121,7 +123,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         placeholder: "e.g. 2025",
         type: "number",
         min: 1990,
-        max: 2030,
+        max: MAX_MODEL_YEAR,
       },
       {
         key: "available",
@@ -183,6 +185,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         key: "lastVisit",
         label: "Last visit",
         placeholder: "e.g. Dec 4, 2026",
+        type: "date",
         required: false,
       },
     ],
@@ -237,6 +240,7 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         key: "date",
         label: "Sale date",
         placeholder: "e.g. Nov 28, 2026",
+        type: "date",
         required: false,
       },
       { key: "amount", label: "Sale amount", placeholder: "e.g. 34,250" },

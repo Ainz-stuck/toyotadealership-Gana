@@ -33,7 +33,7 @@ export type Field = {
   key: string;
   label: string;
   placeholder: string;
-  type?: "text" | "number" | "email";
+  type?: "text" | "number" | "email" | "date";
   required?: boolean;
   min?: number;
   max?: number;

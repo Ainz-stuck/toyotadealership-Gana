@@ -7,6 +7,8 @@ import {
   num,
   parseWhen,
   statusClass,
+  toIso,
+  validateFields,
 } from "../src/app/_lib/live-helpers.ts";
 
 test("contactPatch clears the opposite contact field", () => {
@@ -132,4 +134,24 @@ test("statusClass maps operational statuses to semantic badge classes", () => {
   assert.equal(statusClass("New"), "status-blue");
   assert.equal(statusClass("Follow-up"), "status-orange");
   assert.equal(statusClass("Unknown"), "status-neutral");
+});
+
+test("validateFields checks required fields, emails, numbers, amounts, and dates", () => {
+  const maxYear = new Date().getFullYear() + 1;
+  const fields = [
+    { key: "staff", label: "Team member", placeholder: "" },
+    { key: "email", label: "Email", placeholder: "", type: "email" },
+    { key: "year", label: "Model year", placeholder: "", type: "number", required: false, min: 1990, max: maxYear },
+    { key: "price", label: "Listed price", placeholder: "" },
+    { key: "date", label: "Sale date", placeholder: "", type: "date", required: false },
+  ];
+
+  assert.match(validateFields(fields, { staff: " ", email: "a@b.com", price: "100" }), /required/);
+  assert.match(validateFields(fields, { staff: "Ana", email: "bad-email", price: "100" }), /email/);
+  assert.match(validateFields(fields, { staff: "Ana", email: "a@b.com", price: "-5" }), /amount/);
+  assert.match(validateFields(fields, { staff: "Ana", email: "a@b.com", year: String(maxYear + 1), price: "100" }), /at most/);
+  assert.match(validateFields(fields, { staff: "Ana", email: "a@b.com", price: "100", date: "last week" }), /sale date/);
+  assert.equal(validateFields(fields, { staff: "Ana", email: "a@b.com", year: String(maxYear), price: "PHP 38,450", date: "Today" }), "");
+  assert.equal(toIso("Today", new Date(2026, 11, 5)), "2026-12-05");
+  assert.equal(toIso("Yesterday", new Date(2026, 11, 5)), "2026-12-04");
 });
