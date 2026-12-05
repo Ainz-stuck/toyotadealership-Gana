@@ -15,7 +15,8 @@ import {
   updateRows,
 } from "./_lib/dealership-data";
 import type { DataRow, PageKey } from "./_lib/dealership";
-import { demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
+import { deleteRow, demoMode, live, restoreStaff, saveRow, signOutStaff } from "./_lib/dealership-live";
+import { formatMoney, parseAmount } from "./_lib/format";
 
 const THEME_KEY = "toyota-admin-theme";
 const themeListeners = new Set<() => void>();
@@ -63,6 +64,7 @@ export default function Home() {
   const [ready, setReady] = useState(!live);
   const [userName, setUserName] = useState(demoMode ? "Demo user" : "");
   const [userRole, setUserRole] = useState(demoMode ? "Demo user" : "");
+  const [userStaffId, setUserStaffId] = useState("");
   const [restoreError, setRestoreError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -84,6 +86,7 @@ export default function Home() {
     restoreStaff()
       .then((staff) => {
         if (staff) {
+          setUserStaffId(staff.id ?? "");
           setUserName(staff.name);
           setUserRole(staff.role);
           setSignedIn(true);
@@ -136,6 +139,7 @@ export default function Home() {
   async function handleLogout() {
     try {
       if (live) await signOutStaff();
+      setUserStaffId("");
       setSignedIn(false);
       setSidebarOpen(false);
     } catch (error) {
@@ -194,13 +198,28 @@ export default function Home() {
     setNotice("Your vehicle export is ready.");
   }
 
+  const isReadOnlyActivity = live && activePage === "activity";
+
+  function canDeleteRow(row: DataRow) {
+    if (isReadOnlyActivity) return false;
+    if (activePage === "staff") {
+      return userStaffId
+        ? row.id !== userStaffId
+        : row.staff.trim().toLowerCase() !== userName.trim().toLowerCase();
+    }
+    return true;
+  }
+
   async function saveRecord(values: Record<string, string>, status: string) {
-    if (!config) return;
+    if (!config || isReadOnlyActivity) return;
+    const trimmed = Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key, value.trim()]),
+    );
     if (live) {
       try {
         await saveRow(
           activePage,
-          { ...(editingRow ?? { id: "" }), ...values, ...(config.statusKey ? { [config.statusKey]: status } : {}) },
+          { ...(editingRow ?? { id: "" }), ...trimmed, ...(config.statusKey ? { [config.statusKey]: status } : {}) },
           !editingRow,
         );
       } catch (error) {
@@ -213,11 +232,22 @@ export default function Home() {
       return;
     }
     const now = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const formatted = { ...trimmed };
+    if (activePage === "vehicles" && formatted.price) {
+      formatted.price = formatMoney(parseAmount(formatted.price));
+    }
+    if (activePage === "sales" && formatted.amount) {
+      formatted.amount = formatMoney(parseAmount(formatted.amount));
+    }
+    if (activePage === "test-drives" && !formatted.advisor) {
+      formatted.advisor = "Unassigned";
+    }
     const updated: DataRow = {
       ...(editingRow ?? { id: `${activePage}-${Date.now()}` }),
-      ...values,
+      ...formatted,
+      ...(activePage === "customers" ? { purchases: editingRow?.purchases ?? "None" } : {}),
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
-      ...(config.dateKey && !editingRow && !values[config.dateKey] ? { [config.dateKey]: now } : {}),
+      ...(config.dateKey && !formatted[config.dateKey] ? { [config.dateKey]: editingRow?.[config.dateKey] || now } : {}),
     };
     const activityEntry: DataRow = {
       id: `activity-${Date.now()}`,
@@ -249,6 +279,52 @@ export default function Home() {
     setNotice(editingRow ? "Record updated." : "Record added.");
   }
 
+  async function deleteRecord(row: DataRow) {
+    if (!config || !canDeleteRow(row)) return;
+    if (live) {
+      try {
+        await deleteRow(activePage, row.id);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not delete this record.");
+        return;
+      }
+      if (editingRow?.id === row.id) {
+        setDialogOpen(false);
+        setEditingRow(null);
+      }
+      setNotice("Record deleted.");
+      return;
+    }
+    const activityEntry: DataRow = {
+      id: `activity-${Date.now()}`,
+      action: `Deleted ${config.title.toLowerCase()}`,
+      user: profileName,
+      area: config.title,
+      date: "Today",
+      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      status: "Complete",
+    };
+    try {
+      updateRows((current) => {
+        const next = {
+          ...current,
+          [activePage]: (current[activePage] ?? []).filter((item) => item.id !== row.id),
+        };
+        if (activePage !== "activity") next.activity = [activityEntry, ...(current.activity ?? [])];
+        return next;
+      });
+    } catch (error) {
+      console.error("Could not delete dealership record.", error);
+      setNotice("Your changes could not be saved in this browser.");
+      return;
+    }
+    if (editingRow?.id === row.id) {
+      setDialogOpen(false);
+      setEditingRow(null);
+    }
+    setNotice("Record deleted.");
+  }
+
   if (!ready) return null;
 
   if (!signedIn) {
@@ -256,6 +332,7 @@ export default function Home() {
       <Login
         initialError={restoreError}
         onLogin={(user) => {
+          setUserStaffId(user.id ?? "");
           setUserName(user.name);
           setUserRole(user.role);
           setSignedIn(true);
@@ -392,7 +469,7 @@ export default function Home() {
                   <h1>{config.title}</h1>
                   <p>{config.description}</p>
                 </div>
-                {config.actionLabel && !(live && activePage === "activity") && (
+                {config.actionLabel && !isReadOnlyActivity && (
                   <button
                     className="button button-primary cta-pill"
                     type="button"
@@ -461,12 +538,17 @@ export default function Home() {
                         </div>
                       </div>
                       <RecordTable
+                        key={activePage}
                         config={config}
                         rows={pageRows}
+                        readOnly={isReadOnlyActivity}
+                        canDelete={canDeleteRow}
                         onEdit={(row) => {
+                          if (isReadOnlyActivity) return;
                           setEditingRow(row);
                           setDialogOpen(true);
                         }}
+                        onDelete={deleteRecord}
                       />
                       <div className="table-footer">
                         <span>Showing {firstVisibleRow}–{lastVisibleRow} of {visibleRows.length} matching records</span>
@@ -502,11 +584,18 @@ export default function Home() {
         <RecordDialog
           config={config}
           row={editingRow}
+          canDelete={editingRow ? canDeleteRow(editingRow) : true}
+          deleteBlockedReason={
+            activePage === "staff" && editingRow && !canDeleteRow(editingRow)
+              ? "Active signed-in staff account cannot be deleted."
+              : undefined
+          }
           onClose={() => {
             setDialogOpen(false);
             setEditingRow(null);
           }}
           onSave={saveRecord}
+          onDelete={editingRow ? () => deleteRecord(editingRow) : undefined}
         />
       )}
       {notice && (

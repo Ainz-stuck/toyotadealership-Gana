@@ -723,12 +723,10 @@ tbody tr:hover {
   color: #6c7078;
 }
 
-.action-heading {
-  width: 64px;
-}
-
+.action-heading,
 .row-action {
-  width: 70px;
+  width: 1%;
+  white-space: nowrap;
   color: #b6b8bd;
   text-align: right;
 }
@@ -4334,6 +4332,12 @@ select {
 .app-shell .records-panel .secondary-cell {
   color: var(--subtle);
 }
+.app-shell .records-panel .row-action-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .app-shell .records-panel .row-edit-pill {
   display: inline-flex;
   align-items: center;
@@ -4356,6 +4360,46 @@ select {
   border-color: rgb(173 48 55 / 32%);
   background: var(--surface);
   transform: translateY(-1px);
+}
+.app-shell .records-panel .row-delete-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 320ms var(--motion-ease),
+    border-color 320ms var(--motion-ease),
+    background-color 320ms var(--motion-ease);
+}
+.app-shell .records-panel .row-delete-pill:hover {
+  border-color: rgb(173 48 55 / 38%);
+  background: rgb(173 48 55 / 8%);
+  color: var(--accent);
+}
+.app-shell .records-panel .row-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgb(173 48 55 / 45%);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 240ms var(--motion-ease);
+}
+.app-shell .records-panel .row-delete-confirm:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .app-shell .table-footer {
   padding: 14px 22px;
@@ -4497,6 +4541,39 @@ select {
 .app-shell .dialog-actions {
   gap: 10px;
   margin-top: 20px;
+}
+.app-shell .dialog-actions-split {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+.app-shell .dialog-delete-group,
+.app-shell .dialog-submit-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.app-shell .dialog-submit-group {
+  margin-left: auto;
+}
+.app-shell .button-danger {
+  border-color: rgb(173 48 55 / 45%);
+  background: var(--accent);
+  color: #fff;
+}
+.app-shell .button-danger-outline {
+  color: var(--accent);
+  border-color: rgb(173 48 55 / 26%);
+}
+.app-shell .button-danger-outline:hover {
+  border-color: rgb(173 48 55 / 45%);
+  background: rgb(173 48 55 / 8%);
+}
+.app-shell .dialog-delete-note {
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 /* Login screen parity (light & dark themes) */
@@ -4641,6 +4718,21 @@ select {
   }
   .login-bezel .login-card {
     padding: 26px 22px;
+  }
+  .app-shell .dialog-actions-split {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .app-shell .dialog-submit-group,
+  .app-shell .dialog-delete-group {
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}
+
+@media (hover: none), (max-width: 768px) {
+  .row-edit {
+    opacity: 1;
   }
 }
 

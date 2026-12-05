@@ -33,6 +33,10 @@ export type Field = {
   key: string;
   label: string;
   placeholder: string;
+  type?: "text" | "number" | "email";
+  required?: boolean;
+  min?: number;
+  max?: number;
 };
 
 export type SummaryStat = {

@@ -115,13 +115,15 @@ async function startLive() {
   channel = c.subscribe();
 }
 
-// ---------- saving ----------
+// ---------- saving & deleting ----------
 const friendly = (m: string) =>
   /duplicate key/i.test(m)
     ? "That value already exists (email, stock number and reference must be unique)."
-    : /row-level security|permission denied/i.test(m)
-      ? "You don't have permission to do that."
-      : m;
+    : /foreign key|violates foreign key/i.test(m)
+      ? "This record is referenced by other records and cannot be deleted yet."
+      : /row-level security|permission denied/i.test(m)
+        ? "You don't have permission to do that."
+        : m;
 
 export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
   const m = maps[page];
@@ -137,8 +139,27 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
   await refreshRows([page]);
 }
 
+export async function deleteRow(page: PageKey, id: string) {
+  const m = maps[page];
+  if (!m?.to)
+    throw new Error(
+      "This page is read-only. Activity is recorded automatically.",
+    );
+  const { data, error } = await sb!
+    .from(m.table)
+    .delete()
+    .eq("id", id)
+    .select("id");
+  if (error) throw new Error(friendly(error.message));
+  if (!data?.length)
+    throw new Error(
+      "This record could not be deleted (you may lack permission or it was already removed).",
+    );
+  await refreshRows([page]);
+}
+
 // ---------- staff auth ----------
-export type StaffUser = { name: string; role: string };
+export type StaffUser = { id?: string; name: string; role: string };
 async function currentStaff(): Promise<StaffUser | null> {
   const { data: u, error: authError } = await sb!.auth.getUser();
   if (authError?.name === "AuthSessionMissingError") return null;
@@ -146,12 +167,14 @@ async function currentStaff(): Promise<StaffUser | null> {
   if (!u.user) return null;
   const { data, error } = await sb!
     .from("staff")
-    .select("full_name, role")
+    .select("id, full_name, role")
     .eq("user_id", u.user.id)
     .eq("status", "Active")
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { name: data.full_name as string, role: data.role as string } : null;
+  return data
+    ? { id: String(data.id), name: data.full_name as string, role: data.role as string }
+    : null;
 }
 export async function staffSignIn(
   email: string,

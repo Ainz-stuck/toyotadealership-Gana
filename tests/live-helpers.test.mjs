@@ -66,6 +66,7 @@ test("live mappers handle null columns and contact updates", () => {
     {
       id: "v-1",
       model: "RAV4",
+      year: 2025,
       stock_no: null,
       category: "SUV",
       status: "Available",
@@ -75,8 +76,37 @@ test("live mappers handle null columns and contact updates", () => {
     { salesByName: new Map() },
   );
   assert.equal(vehicleRow.stock, "");
+  assert.equal(vehicleRow.year, "2025");
   assert.equal(vehicleRow.updated, "—");
   assert.equal(vehicleRow.price, "PHP 2150000");
+
+  const vehicleUpdate = maps.vehicles.to(
+    {
+      vehicle: "RAV4 Hybrid XSE",
+      year: "2026",
+      stock: "TY-2408",
+      type: "SUV",
+      price: "PHP 2,290,000",
+      status: "Available",
+    },
+    false,
+  );
+  assert.equal(vehicleUpdate.year, 2026);
+  assert.equal(vehicleUpdate.price, 2290000);
+
+  const saleUpdate = maps.sales.to(
+    {
+      reference: "SO-10900",
+      customer: "Maria Santos",
+      vehicle: "Camry XLE",
+      date: "Nov 28, 2026",
+      status: "Completed",
+      amount: "1,950,000",
+    },
+    false,
+  );
+  assert.equal(saleUpdate.sale_date, "2026-11-28");
+  assert.equal(saleUpdate.amount, 1950000);
 
   const activityRow = maps.activity.from(
     {

@@ -115,20 +115,28 @@ export function buildLiveMaps(
       from: (r) => ({
         id: str(r.id),
         vehicle: str(r.model),
+        year: str(r.year),
         stock: str(r.stock_no),
         type: str(r.category),
         status: str(r.status),
         price: money(r.price),
         updated: fmt(optStr(r.updated_at)),
       }),
-      to: (v, isNew) => ({
-        model: v.vehicle,
-        stock_no: v.stock?.trim() || null,
-        category: cat(v.type),
-        price: num(v.price),
-        status: v.status,
-        ...(isNew ? { year: new Date().getFullYear() } : {}),
-      }),
+      to: (v, isNew) => {
+        const yr = parseInt(v.year ?? "", 10);
+        return {
+          model: v.vehicle,
+          stock_no: v.stock?.trim() || null,
+          category: cat(v.type),
+          price: num(v.price),
+          status: v.status,
+          ...(Number.isFinite(yr)
+            ? { year: yr }
+            : isNew
+              ? { year: new Date().getFullYear() }
+              : {}),
+        };
+      },
     },
     units: {
       table: "units",
