@@ -72,9 +72,7 @@ export const friendlyDbError = (message: string) =>
       ? "This record is referenced by other records and cannot be deleted yet."
       : /row-level security|permission denied/i.test(message)
         ? "You don't have permission to do that."
-        : /could not find the table 'public\.inquiries_services'|relation "public\.inquiries_services" does not exist/i.test(
-              message,
-            )
+        : /inquiries_services/i.test(message) && isMissingTableError({ message })
           ? "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services."
           : message;
 

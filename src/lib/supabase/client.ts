@@ -33,6 +33,8 @@ const ACTIVITY_LIMIT = 500;
 let sessionVersion = 0;
 let rawByPage: Partial<Record<PageKey, RawRow[]>> = {};
 let rows: Rows = {};
+let missingInquiriesTable = false;
+export const isInquiriesTableMissing = () => missingInquiriesTable;
 const subs = new Set<() => void>();
 export const getLiveRows = () => rows;
 export const subscribeLive = (l: () => void) => {
@@ -72,10 +74,12 @@ async function fetchPage(page: PageKey) {
   if (res.error) {
     // Allow sign-in and core pages to load before the Inquiries & services SQL migration is applied.
     if (page === "inquiries-services" && isMissingTableError(res.error)) {
+      missingInquiriesTable = true;
       return [];
     }
     throw new Error(res.error.message);
   }
+  if (page === "inquiries-services") missingInquiriesTable = false;
   return (res.data ?? []) as unknown as RawRow[];
 }
 
@@ -215,6 +219,7 @@ export async function signOutStaff() {
   }
   rawByPage = {};
   rows = {};
+  missingInquiriesTable = false;
   notify();
   await sb.auth.signOut();
 }

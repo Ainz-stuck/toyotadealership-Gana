@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Login from "@/components/auth/Login";
 import Dashboard from "@/components/dashboard/Dashboard";
 import Sidebar from "@/components/layout/Sidebar";
@@ -21,6 +21,7 @@ import {
 import {
   deleteRow,
   demoMode,
+  isInquiriesTableMissing,
   live,
   restoreStaff,
   saveRow,
@@ -124,18 +125,19 @@ export default function AdminApp() {
   }, [notice]);
 
   const config = pageConfig[activePage];
-  const currentRows = rows[activePage] ?? [];
-  const visibleRows = currentRows.filter((row) => {
-    const matchesSearch = Object.values(row)
-      .join(" ")
-      .toLowerCase()
-      .includes(search.trim().toLowerCase());
-    const matchesStatus =
-      statusFilter === "All statuses" ||
-      !config?.statusKey ||
-      row[config.statusKey] === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const currentRows = useMemo(() => rows[activePage] ?? [], [rows, activePage]);
+  const visibleRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return currentRows.filter((row) => {
+      const matchesSearch =
+        !query || Object.values(row).join(" ").toLowerCase().includes(query);
+      const matchesStatus =
+        statusFilter === "All statuses" ||
+        !config?.statusKey ||
+        row[config.statusKey] === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [currentRows, search, statusFilter, config]);
   const pageCount = Math.max(1, Math.ceil(visibleRows.length / pageSize));
   const safePage = Math.min(tablePage, pageCount);
   const pageRows = visibleRows.slice(
@@ -179,6 +181,11 @@ export default function AdminApp() {
     setStatusFilter("All statuses");
     setTablePage(1);
     setSidebarOpen(false);
+    if (live && page === "inquiries-services" && isInquiriesTableMissing()) {
+      setNotice(
+        "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services.",
+      );
+    }
   }
 
   function downloadCsv(
