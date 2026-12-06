@@ -107,6 +107,38 @@ create policy staff_delete_policy
     and user_id is distinct from (select auth.uid())
   );
 
+-- Prevent signed-in API callers from reassigning user_id or deactivating themselves via PATCH
+create or replace function private.protect_staff_identity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+begin
+  if caller is null then
+    return new;
+  end if;
+  if new.user_id is distinct from old.user_id then
+    raise exception 'Staff user links cannot be changed from the client API.'
+      using errcode = '42501';
+  end if;
+  if old.user_id = caller and new.status <> 'Active' then
+    raise exception 'You cannot deactivate your own active staff account.'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.protect_staff_identity() from public, anon, authenticated;
+
+drop trigger if exists protect_staff_identity on public.staff;
+create trigger protect_staff_identity
+  before update on public.staff
+  for each row execute function private.protect_staff_identity();
+
 -- 3. Automatic activity_log trigger across mutable dealership tables
 create or replace function private.log_dealership_activity()
 returns trigger

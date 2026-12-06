@@ -4411,10 +4411,6 @@ select {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.app-shell .report-status {
-  background: var(--surface-soft);
-  color: var(--muted);
-}
 
 /* RecordDialog modal */
 .app-shell .dialog-backdrop {

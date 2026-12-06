@@ -57,6 +57,7 @@ function rebuildPages(pages: PageKey[]) {
   notify();
 }
 
+// shortcut: non-activity tables load full sets for single-dealership volumes; move to server pagination and a sales summary RPC before ~5,000 rows.
 async function fetchPage(page: PageKey) {
   const m = maps[page]!;
   const query = sb!.from(m.table).select(m.columns).order(m.order, { ascending: false });

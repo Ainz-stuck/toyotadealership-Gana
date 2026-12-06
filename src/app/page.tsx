@@ -229,10 +229,10 @@ export default function Home() {
     const now = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     const formatted = { ...trimmed };
     if (activePage === "vehicles" && formatted.price) {
-      formatted.price = formatMoney(parseAmount(formatted.price));
+      formatted.price = formatMoney(parseAmount(formatted.price), 2);
     }
     if (activePage === "sales" && formatted.amount) {
-      formatted.amount = formatMoney(parseAmount(formatted.amount));
+      formatted.amount = formatMoney(parseAmount(formatted.amount), 2);
     }
     if (activePage === "test-drives" && !formatted.advisor) {
       formatted.advisor = "Unassigned";
@@ -242,7 +242,7 @@ export default function Home() {
       ...formatted,
       ...(activePage === "customers" ? { purchases: editingRow?.purchases ?? "None" } : {}),
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
-      ...(config.dateKey && !formatted[config.dateKey] ? { [config.dateKey]: editingRow?.[config.dateKey] || now } : {}),
+      ...(!editingRow && config.dateKey && !formatted[config.dateKey] ? { [config.dateKey]: now } : {}),
     };
     const activityEntry = demoActivityEntry(
       `${editingRow ? "Updated" : "Added"} ${config.title.toLowerCase()}`,
