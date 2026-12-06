@@ -43,7 +43,6 @@ export type Field = {
 
 export type SummaryStat = {
   label: string;
-  value?: string;
   note: string;
   icon: NavigationIcon;
 };

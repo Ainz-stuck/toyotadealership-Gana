@@ -26,6 +26,7 @@ import {
   saveRow,
   signOutStaff,
 } from "@/lib/supabase/client";
+import { toIso } from "@/lib/supabase/live-helpers";
 import type { Column, DataRow, PageKey } from "@/types/dealership";
 
 const THEME_KEY = "toyota-admin-theme";
@@ -194,7 +195,12 @@ export default function AdminApp() {
     ];
     const csv = csvRows
       .map((line) =>
-        line.map((value) => `"${value.replace(/"/g, '""')}"`).join(","),
+        line
+          .map((value) => {
+            const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+            return `"${safe.replace(/"/g, '""')}"`;
+          })
+          .join(","),
       )
       .join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -311,6 +317,17 @@ export default function AdminApp() {
     if (activePage === "test-drives" && !formatted.advisor) {
       formatted.advisor = "Unassigned";
     }
+    for (const field of config.fields) {
+      if (field.type !== "date" || !formatted[field.key]) continue;
+      const iso = toIso(formatted[field.key]);
+      if (iso) {
+        formatted[field.key] = new Date(`${iso}T00:00:00`).toLocaleDateString(
+          "en-US",
+          { month: "short", day: "numeric", year: "numeric" },
+        );
+        if (activePage === "sales") formatted.dateIso = iso;
+      }
+    }
     const updated: DataRow = {
       ...(editingRow ?? { id: `${activePage}-${Date.now()}` }),
       ...formatted,
@@ -319,7 +336,10 @@ export default function AdminApp() {
         : {}),
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
       ...(!editingRow && config.dateKey && !formatted[config.dateKey]
-        ? { [config.dateKey]: now }
+        ? {
+            [config.dateKey]: now,
+            ...(activePage === "sales" ? { dateIso: toIso("today") ?? "" } : {}),
+          }
         : {}),
     };
     const activityEntry = demoActivityEntry(
@@ -490,7 +510,11 @@ export default function AdminApp() {
                 />
               ) : (
                 <>
-                  <RecordSummary config={config} rows={currentRows} />
+                  <RecordSummary
+                    page={activePage}
+                    config={config}
+                    rows={currentRows}
+                  />
                   <div className="bezel-shell">
                     <div className="bezel-core records-panel">
                       <div className="records-toolbar">

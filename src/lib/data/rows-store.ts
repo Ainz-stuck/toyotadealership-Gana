@@ -7,8 +7,12 @@ const ROWS_KEY = "toyota-dealership-rows";
 function getStoredRows(): Partial<Record<PageKey, DataRow[]>> {
   try {
     const stored = window.localStorage.getItem(ROWS_KEY);
-    if (stored)
-      return JSON.parse(stored) as Partial<Record<PageKey, DataRow[]>>;
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return { ...initialRows, ...(parsed as Partial<Record<PageKey, DataRow[]>>) };
+      }
+    }
   } catch (error) {
     console.error("Could not load saved dealership records.", error);
   }

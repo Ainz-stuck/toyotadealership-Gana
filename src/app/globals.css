@@ -508,13 +508,11 @@ p {
   white-space: nowrap;
 }
 
-.status-confirmed,
 .status-positive {
   background: #eaf5ee;
   color: #318254;
 }
 
-.status-scheduled,
 .status-pending {
   background: #fff4e3;
   color: #a86e1d;
@@ -1204,15 +1202,6 @@ tbody tr:hover {
 
 .primary-cell {
   color: var(--text);
-}
-
-.status-badge {
-  border-radius: 999px;
-}
-
-.status-positive {
-  background: #edf4ed;
-  color: #4a7257;
 }
 
 .records-panel {
@@ -2009,16 +1998,6 @@ select {
   font-size: 10px;
 }
 
-.dashboard-table .status-positive {
-  background: #e8f4eb;
-  color: #327044;
-}
-
-.dashboard-table .status-pending {
-  background: #fff4e5;
-  color: #9a6417;
-}
-
 .dashboard-activity-list {
   display: grid;
   margin-top: 12px;
@@ -2250,9 +2229,10 @@ select {
 
 .app-shell .status-badge {
   min-height: 23px;
-  padding: 0 9px;
-  border-radius: 999px;
+  padding: 5px 9px;
+  border-radius: 20px;
   font-size: 10px;
+  font-weight: 650;
 }
 
 .app-shell .status-positive {
@@ -3055,7 +3035,7 @@ select {
   background: #fff;
 }
 .app-shell .records-toolbar { border-radius: 12px 12px 0 0; }
-.app-shell .table-container, .app-shell .records-table-wrap, .app-shell .dashboard-table-wrap {
+.app-shell .dashboard-table-wrap {
   border-color: #e8ebef;
 }
 .app-shell table { border-collapse: separate; border-spacing: 0; }
@@ -3069,19 +3049,13 @@ select {
 }
 .app-shell td { color: #454c56; }
 .app-shell tbody tr:hover { background: #fafbfc; }
-.app-shell .status-badge { border-radius: 20px; padding: 5px 9px; font-weight: 650; }
-.app-shell .modal-overlay, .app-shell .dialog-backdrop { backdrop-filter: blur(4px); }
-.app-shell .modal, .app-shell .record-dialog, .app-shell .dialog-card {
-  border: 1px solid #e8ebef;
-  border-radius: 14px;
-  box-shadow: 0 24px 70px rgb(18 24 34 / 18%);
-}
+.app-shell .dialog-backdrop { backdrop-filter: blur(4px); }
 
 @media (max-width: 1100px) {
   .app-shell .sidebar { width: 232px; }
   .app-shell .main-column { margin-left: 232px; }
   .app-shell .content-area { padding-right: 24px; padding-left: 24px; }
-  .dashboard-metrics, .record-summary-grid, .report-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-summary-grid, .report-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .app-shell .sidebar { width: 256px; padding: 24px 18px; }

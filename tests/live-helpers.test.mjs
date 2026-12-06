@@ -4,6 +4,7 @@ import {
   buildLiveMaps,
   cat,
   contactPatch,
+  friendlyDbError,
   num,
   parseWhen,
   statusClass,
@@ -156,6 +157,7 @@ test("validateFields checks required fields, emails, numbers, amounts, and dates
   assert.equal(validateFields(fields, { staff: "Ana", email: "a@b.com", year: String(maxYear), price: "PHP 38,450", date: "Today" }), "");
   assert.equal(toIso("Today", new Date(2026, 11, 5)), "2026-12-05");
   assert.equal(toIso("Yesterday", new Date(2026, 11, 5)), "2026-12-04");
+  assert.equal(toIso("2026-12-07"), "2026-12-07");
 });
 
 test("live mappers define explicit column projections and omit staff user_id", () => {
@@ -207,4 +209,46 @@ test("live mappers define explicit column projections and omit staff user_id", (
     ),
     /Select a valid type/,
   );
+
+  const unitPayload = maps.units.to(
+    { model: "RAV4", year: "2026", available: "5", reserved: "2", status: "In stock" },
+    true,
+  );
+  assert.deepEqual(unitPayload, {
+    model: "RAV4",
+    year: 2026,
+    available: 5,
+    reserved: 2,
+    status: "In stock",
+  });
+
+  const staffPayload = maps.staff.to(
+    { staff: "Ana Reyes", email: " ANA@Toyota.PH ", role: "", department: "", status: "Active" },
+    true,
+  );
+  assert.equal(staffPayload.email, "ana@toyota.ph");
+  assert.equal(staffPayload.role, "Sales advisor");
+  assert.equal(staffPayload.department, null);
+
+  const tdRow = maps["test-drives"].from(
+    {
+      id: "td-1",
+      customer_name: "Marco",
+      vehicle_name: "Camry",
+      preferred_date: "2026-12-07",
+      preferred_time: "2:00 PM",
+      advisor_name: null,
+      email: null,
+      phone: "09170001111",
+      status: "Scheduled",
+    },
+    { salesByName: new Map() },
+  );
+  assert.equal(tdRow.advisor, "Unassigned");
+  assert.equal(tdRow.contact, "09170001111");
+  assert.equal(maps["test-drives"].to({ ...tdRow, date: "Dec 7, 2:00 PM" }, false).advisor_name, null);
+
+  assert.match(friendlyDbError("duplicate key value violates unique constraint"), /already exists/);
+  assert.match(friendlyDbError("violates foreign key constraint"), /referenced by other records/);
+  assert.match(friendlyDbError("new row violates row-level security policy"), /permission/);
 });

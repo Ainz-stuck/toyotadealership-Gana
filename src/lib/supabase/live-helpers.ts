@@ -54,9 +54,18 @@ export const toIso = (s?: string, now = new Date()) => {
   if (/^yesterday$/i.test(v)) {
     return ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   }
-  const d = new Date(v);
+  const d = asDate(v);
   return !isNaN(+d) ? ymd(d) : null;
 };
+
+export const friendlyDbError = (message: string) =>
+  /duplicate key/i.test(message)
+    ? "That value already exists (email, stock number and reference must be unique)."
+    : /foreign key|violates foreign key/i.test(message)
+      ? "This record is referenced by other records and cannot be deleted yet."
+      : /row-level security|permission denied/i.test(message)
+        ? "You don't have permission to do that."
+        : message;
 
 export function validateFields(fields: Field[], values: Record<string, string>) {
   for (const field of fields) {

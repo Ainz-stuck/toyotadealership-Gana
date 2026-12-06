@@ -169,6 +169,7 @@ begin
     when 'sales' then 'Sales & transactions'
     when 'test_drives' then 'Test drives'
     when 'staff' then 'Staff & access'
+    when 'inquiries_services' then 'Inquiries & services'
     else initcap(replace(tg_table_name, '_', ' '))
   end;
 

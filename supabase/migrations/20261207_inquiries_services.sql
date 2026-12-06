@@ -40,4 +40,15 @@ begin
       after insert or update or delete on public.inquiries_services
       for each row execute function private.log_dealership_activity();
   end if;
+
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1
+       from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'inquiries_services'
+     ) then
+    execute 'alter publication supabase_realtime add table public.inquiries_services';
+  end if;
 end $$;

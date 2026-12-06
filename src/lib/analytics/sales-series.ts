@@ -1,4 +1,4 @@
-import type { DataRow } from "../../types/dealership";
+import type { DataRow, PageConfig, PageKey } from "../../types/dealership";
 
 // shortcut: mirrors parseAmount in format.ts so node --experimental-strip-types --test can import this file directly without extensionless relative imports; unify when Node and tsconfig share .ts extensions.
 const amountOf = (value = "") => Number(value.replace(/[^\d.-]/g, "")) || 0;
@@ -6,7 +6,6 @@ const amountOf = (value = "") => Number(value.replace(/[^\d.-]/g, "")) || 0;
 export type SeriesPoint = {
   month: string;
   current: number;
-  previous: number;
   currentRevenue: number;
   previousRevenue: number;
   currentDeals: number;
@@ -77,7 +76,16 @@ export type DashboardAnalytics = {
   };
 };
 
-const toDate = (s: string) => new Date(s.length === 10 ? `${s}T00:00:00` : s);
+const toDate = (s: string, now = new Date()) => {
+  const v = s.trim();
+  if (/^today$/i.test(v)) {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  if (/^yesterday$/i.test(v)) {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  }
+  return new Date(v.length === 10 ? `${v}T00:00:00` : v);
+};
 
 const pctDelta = (current: number, previous: number) =>
   previous > 0 ? Math.round(((current - previous) / previous) * 1000) / 10 : null;
@@ -92,7 +100,7 @@ export function buildSalesSeries(
   const buckets = new Map<string, { revenue: number; deals: number }>();
   for (const sale of sales) {
     if (sale.status !== "Completed") continue;
-    const d = toDate(sale.dateIso ?? sale.date ?? "");
+    const d = toDate(sale.dateIso ?? sale.date ?? "", now);
     if (isNaN(+d)) continue;
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const prev = buckets.get(key) ?? { revenue: 0, deals: 0 };
@@ -128,7 +136,6 @@ export function buildSalesSeries(
   return raw.map((p) => ({
     ...p,
     current: Math.round((p.currentRevenue / max) * 100),
-    previous: Math.round((p.previousRevenue / max) * 100),
   }));
 }
 
@@ -316,4 +323,79 @@ export function buildDashboardAnalytics({
       inService: inServiceVehicles,
     },
   };
+}
+
+export function summaryValue(
+  page: PageKey,
+  config: PageConfig,
+  label: string,
+  rows: DataRow[],
+  money: (n: number) => string = (n) => String(n),
+): string {
+  const countStatus = (status: string) =>
+    rows.filter(
+      (row) =>
+        row[config.statusKey ?? "status"]?.toLowerCase() ===
+        status.toLowerCase(),
+    ).length;
+
+  if (page === "vehicles") {
+    return label === "Total vehicles" ? String(rows.length) : String(countStatus(label));
+  }
+  if (page === "units") {
+    if (label === "Total units") {
+      return String(
+        rows.reduce((t, r) => t + amountOf(r.available) + amountOf(r.reserved), 0),
+      );
+    }
+    if (label === "Available units") {
+      return String(rows.reduce((t, r) => t + amountOf(r.available), 0));
+    }
+    if (label === "Reserved units") {
+      return String(rows.reduce((t, r) => t + amountOf(r.reserved), 0));
+    }
+    return String(countStatus(label));
+  }
+  if (page === "customers") {
+    return label === "Total customers" ? String(rows.length) : String(countStatus(label));
+  }
+  if (page === "sales") {
+    const completed = rows.filter((r) => r.status?.toLowerCase() === "completed");
+    const revenue = completed.reduce((t, r) => t + amountOf(r.amount), 0);
+    if (label === "Total revenue") return money(revenue);
+    if (label === "Completed sales") return String(completed.length);
+    if (label === "Pending transactions") {
+      return String(
+        rows.filter((r) => ["pending", "processing"].includes(r.status?.toLowerCase() ?? ""))
+          .length,
+      );
+    }
+    return money(completed.length ? Math.round(revenue / completed.length) : 0);
+  }
+  if (page === "staff") {
+    if (label === "Total staff") return String(rows.length);
+    if (label === "Active") return String(countStatus("Active"));
+    if (label === "Roles") return String(new Set(rows.map((r) => r.role).filter(Boolean)).size);
+    return String(countStatus("Invited"));
+  }
+  if (page === "activity") {
+    if (label === "Total activities") return String(rows.length);
+    if (label === "Today") return String(rows.filter((r) => r.date === "Today").length);
+    if (label === "Active users") return String(new Set(rows.map((r) => r.user).filter(Boolean)).size);
+    return String(countStatus("Review needed"));
+  }
+  if (page === "test-drives") {
+    return label === "Total test drives" ? String(rows.length) : String(countStatus(label));
+  }
+  if (page === "inquiries-services") {
+    if (label === "Total entries") return String(rows.length);
+    if (label === "Car inquiries") {
+      return String(rows.filter((r) => r.type === "Car inquiry").length);
+    }
+    if (label === "Service & repair") {
+      return String(rows.filter((r) => r.type === "Service & repair").length);
+    }
+    return String(countStatus(label));
+  }
+  return String(rows.length);
 }

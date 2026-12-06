@@ -5,7 +5,7 @@ import {
 } from "@supabase/supabase-js";
 import { formatMoney } from "@/lib/config/format";
 import { resolveAuthMode } from "@/lib/supabase/auth-mode";
-import { buildLiveMaps, type RawRow } from "@/lib/supabase/live-helpers";
+import { buildLiveMaps, friendlyDbError, type RawRow } from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
@@ -118,14 +118,11 @@ async function startLive() {
 }
 
 // ---------- saving & deleting ----------
-const friendly = (m: string) =>
-  /duplicate key/i.test(m)
-    ? "That value already exists (email, stock number and reference must be unique)."
-    : /foreign key|violates foreign key/i.test(m)
-      ? "This record is referenced by other records and cannot be deleted yet."
-      : /row-level security|permission denied/i.test(m)
-        ? "You don't have permission to do that."
-        : m;
+function applyPageMutation(page: PageKey) {
+  rebuildPages(
+    page === "sales" && rawByPage.customers ? [page, "customers"] : [page],
+  );
+}
 
 export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
   const m = maps[page];
@@ -134,11 +131,21 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
       "This page is read-only. Activity is recorded automatically.",
     );
   const payload = m.to(row, isNew);
-  const { error } = isNew
-    ? await sb!.from(m.table).insert(payload)
-    : await sb!.from(m.table).update(payload).eq("id", row.id);
-  if (error) throw new Error(friendly(error.message));
-  await refreshRows([page]);
+  const { data, error } = isNew
+    ? await sb!.from(m.table).insert(payload).select(m.columns)
+    : await sb!.from(m.table).update(payload).eq("id", row.id).select(m.columns);
+  if (error) throw new Error(friendlyDbError(error.message));
+  if (!data?.length)
+    throw new Error(
+      "This record could not be updated (you may lack permission or it was already removed).",
+    );
+  const saved = data[0] as unknown as RawRow;
+  rawByPage[page] = isNew
+    ? [saved, ...(rawByPage[page] ?? [])]
+    : (rawByPage[page] ?? []).map((item) =>
+        String(item.id) === row.id ? saved : item,
+      );
+  applyPageMutation(page);
 }
 
 export async function deleteRow(page: PageKey, id: string) {
@@ -152,12 +159,15 @@ export async function deleteRow(page: PageKey, id: string) {
     .delete()
     .eq("id", id)
     .select("id");
-  if (error) throw new Error(friendly(error.message));
+  if (error) throw new Error(friendlyDbError(error.message));
   if (!data?.length)
     throw new Error(
       "This record could not be deleted (you may lack permission or it was already removed).",
     );
-  await refreshRows([page]);
+  rawByPage[page] = (rawByPage[page] ?? []).filter(
+    (item) => String(item.id) !== id,
+  );
+  applyPageMutation(page);
 }
 
 // ---------- staff auth ----------
