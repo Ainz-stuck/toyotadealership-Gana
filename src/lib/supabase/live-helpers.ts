@@ -58,6 +58,13 @@ export const toIso = (s?: string, now = new Date()) => {
   return !isNaN(+d) ? ymd(d) : null;
 };
 
+export const isMissingTableError = (error: {
+  code?: string;
+  message?: string;
+}) =>
+  error.code === "PGRST205" ||
+  /could not find the table|does not exist/i.test(error.message ?? "");
+
 export const friendlyDbError = (message: string) =>
   /duplicate key/i.test(message)
     ? "That value already exists (email, stock number and reference must be unique)."
@@ -65,7 +72,11 @@ export const friendlyDbError = (message: string) =>
       ? "This record is referenced by other records and cannot be deleted yet."
       : /row-level security|permission denied/i.test(message)
         ? "You don't have permission to do that."
-        : message;
+        : /could not find the table 'public\.inquiries_services'|relation "public\.inquiries_services" does not exist/i.test(
+              message,
+            )
+          ? "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services."
+          : message;
 
 export async function mutateLiveRow(
   m: Mapper | undefined,

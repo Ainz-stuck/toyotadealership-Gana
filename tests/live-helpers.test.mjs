@@ -5,6 +5,7 @@ import {
   cat,
   contactPatch,
   friendlyDbError,
+  isMissingTableError,
   mutateLiveRow,
   num,
   parseWhen,
@@ -254,6 +255,16 @@ test("live mappers define explicit column projections and omit staff user_id", (
   assert.match(friendlyDbError("duplicate key value violates unique constraint"), /already exists/);
   assert.match(friendlyDbError("violates foreign key constraint"), /referenced by other records/);
   assert.match(friendlyDbError("new row violates row-level security policy"), /permission/);
+  assert.match(
+    friendlyDbError("Could not find the table 'public.inquiries_services' in the schema cache"),
+    /20261207_inquiries_services\.sql/,
+  );
+  assert.equal(isMissingTableError({ code: "PGRST205", message: "" }), true);
+  assert.equal(
+    isMissingTableError({ message: "Could not find the table 'public.inquiries_services' in the schema cache" }),
+    true,
+  );
+  assert.equal(isMissingTableError({ message: "permission denied" }), false);
 });
 
 test("mutateLiveRow, removeLiveRow, and verifyStaffSignIn enforce guards and clean up failed logins", async () => {

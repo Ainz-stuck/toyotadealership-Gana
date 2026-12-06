@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/config/format";
 import { resolveAuthMode } from "@/lib/supabase/auth-mode";
 import {
   buildLiveMaps,
+  isMissingTableError,
   mutateLiveRow,
   removeLiveRow,
   verifyStaffSignIn,
@@ -68,7 +69,13 @@ async function fetchPage(page: PageKey) {
   const m = maps[page]!;
   const query = sb!.from(m.table).select(m.columns).order(m.order, { ascending: false });
   const res = page === "activity" ? await query.limit(ACTIVITY_LIMIT) : await query;
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) {
+    // Allow sign-in and core pages to load before the Inquiries & services SQL migration is applied.
+    if (page === "inquiries-services" && isMissingTableError(res.error)) {
+      return [];
+    }
+    throw new Error(res.error.message);
+  }
   return (res.data ?? []) as unknown as RawRow[];
 }
 
