@@ -155,3 +155,11 @@ test("validateFields checks required fields, emails, numbers, amounts, and dates
   assert.equal(toIso("Today", new Date(2026, 11, 5)), "2026-12-05");
   assert.equal(toIso("Yesterday", new Date(2026, 11, 5)), "2026-12-04");
 });
+
+test("live mappers define explicit column projections and omit staff user_id", () => {
+  const maps = buildLiveMaps((n) => String(n ?? ""));
+  for (const [key, mapper] of Object.entries(maps)) {
+    assert.ok(mapper.columns && !mapper.columns.includes("*"), `${key} uses explicit columns`);
+  }
+  assert.equal(/\buser_id\b/.test(maps.staff.columns), false);
+});

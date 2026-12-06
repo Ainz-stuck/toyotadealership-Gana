@@ -5,6 +5,7 @@ export type Ctx = { salesByName: Map<string, number> };
 export type Mapper = {
   table: string;
   order: string;
+  columns: string;
   from: (r: RawRow, c: Ctx) => DataRow;
   to?: (v: Record<string, string>, isNew: boolean) => RawRow;
 };
@@ -154,6 +155,7 @@ export function buildLiveMaps(
     vehicles: {
       table: "vehicles",
       order: "updated_at",
+      columns: "id, model, year, stock_no, category, status, price, updated_at",
       from: (r) => ({
         id: str(r.id),
         vehicle: str(r.model),
@@ -183,6 +185,7 @@ export function buildLiveMaps(
     units: {
       table: "units",
       order: "updated_at",
+      columns: "id, model, year, available, reserved, status, updated_at",
       from: (r) => ({
         id: str(r.id),
         model: str(r.model),
@@ -203,6 +206,7 @@ export function buildLiveMaps(
     customers: {
       table: "customers",
       order: "created_at",
+      columns: "id, first_name, last_name, email, phone, city, province, status, last_visit",
       from: (r, c) => {
         const fullName = `${str(r.first_name)} ${str(r.last_name)}`.trim();
         const n = c.salesByName.get(fullName.toLowerCase()) ?? 0;
@@ -235,6 +239,7 @@ export function buildLiveMaps(
     sales: {
       table: "sales",
       order: "created_at",
+      columns: "id, reference, customer_name, vehicle_name, sale_date, status, amount",
       from: (r) => ({
         id: str(r.id),
         reference: str(r.reference),
@@ -257,6 +262,7 @@ export function buildLiveMaps(
     staff: {
       table: "staff",
       order: "created_at",
+      columns: "id, full_name, email, role, department, status, last_active",
       from: (r) => ({
         id: str(r.id),
         staff: str(r.full_name),
@@ -277,6 +283,7 @@ export function buildLiveMaps(
     activity: {
       table: "activity_log",
       order: "created_at",
+      columns: "id, action, actor_name, area, created_at, status",
       from: (r) => {
         const createdAt = optStr(r.created_at);
         const d = new Date(createdAt ?? "");
@@ -301,6 +308,8 @@ export function buildLiveMaps(
     "test-drives": {
       table: "test_drives",
       order: "created_at",
+      columns:
+        "id, customer_name, vehicle_name, preferred_date, preferred_time, advisor_name, email, phone, status",
       from: (r) => ({
         id: str(r.id),
         customer: str(r.customer_name),

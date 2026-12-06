@@ -59,10 +59,10 @@ function rebuildPages(pages: PageKey[]) {
 
 async function fetchPage(page: PageKey) {
   const m = maps[page]!;
-  const query = sb!.from(m.table).select("*").order(m.order, { ascending: false });
+  const query = sb!.from(m.table).select(m.columns).order(m.order, { ascending: false });
   const res = page === "activity" ? await query.limit(ACTIVITY_LIMIT) : await query;
   if (res.error) throw new Error(res.error.message);
-  return (res.data ?? []) as RawRow[];
+  return (res.data ?? []) as unknown as RawRow[];
 }
 
 export async function refreshRows(onlyPages?: PageKey[]) {
