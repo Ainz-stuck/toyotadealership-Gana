@@ -5,7 +5,13 @@ import {
 } from "@supabase/supabase-js";
 import { formatMoney } from "@/lib/config/format";
 import { resolveAuthMode } from "@/lib/supabase/auth-mode";
-import { buildLiveMaps, friendlyDbError, type RawRow } from "@/lib/supabase/live-helpers";
+import {
+  buildLiveMaps,
+  mutateLiveRow,
+  removeLiveRow,
+  verifyStaffSignIn,
+  type RawRow,
+} from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
@@ -125,21 +131,17 @@ function applyPageMutation(page: PageKey) {
 }
 
 export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
-  const m = maps[page];
-  if (!m?.to)
-    throw new Error(
-      "This page is read-only. Activity is recorded automatically.",
-    );
-  const payload = m.to(row, isNew);
-  const { data, error } = isNew
-    ? await sb!.from(m.table).insert(payload).select(m.columns)
-    : await sb!.from(m.table).update(payload).eq("id", row.id).select(m.columns);
-  if (error) throw new Error(friendlyDbError(error.message));
-  if (!data?.length)
-    throw new Error(
-      "This record could not be updated (you may lack permission or it was already removed).",
-    );
-  const saved = data[0] as unknown as RawRow;
+  const saved = await mutateLiveRow(
+    maps[page],
+    row,
+    isNew,
+    async (table, payload, columns) => {
+      const res = isNew
+        ? await sb!.from(table).insert(payload).select(columns)
+        : await sb!.from(table).update(payload).eq("id", row.id).select(columns);
+      return { data: res.data as unknown as RawRow[] | null, error: res.error };
+    },
+  );
   rawByPage[page] = isNew
     ? [saved, ...(rawByPage[page] ?? [])]
     : (rawByPage[page] ?? []).map((item) =>
@@ -149,21 +151,9 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
 }
 
 export async function deleteRow(page: PageKey, id: string) {
-  const m = maps[page];
-  if (!m?.to)
-    throw new Error(
-      "This page is read-only. Activity is recorded automatically.",
-    );
-  const { data, error } = await sb!
-    .from(m.table)
-    .delete()
-    .eq("id", id)
-    .select("id");
-  if (error) throw new Error(friendlyDbError(error.message));
-  if (!data?.length)
-    throw new Error(
-      "This record could not be deleted (you may lack permission or it was already removed).",
-    );
+  await removeLiveRow(maps[page], async (table) =>
+    sb!.from(table).delete().eq("id", id).select("id"),
+  );
   rawByPage[page] = (rawByPage[page] ?? []).filter(
     (item) => String(item.id) !== id,
   );
@@ -194,19 +184,7 @@ export async function staffSignIn(
 ): Promise<StaffUser> {
   const { error } = await sb!.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  try {
-    const staff = await currentStaff();
-    if (!staff) throw new Error("This account doesn't have staff access.");
-    await startLive();
-    return staff;
-  } catch (error) {
-    const { error: signOutError } = await sb!.auth.signOut();
-    if (signOutError) {
-      console.error("Could not clear the rejected staff session.", signOutError);
-      throw new Error("Sign-in failed and the session could not be cleared. Contact an administrator.");
-    }
-    throw error;
-  }
+  return verifyStaffSignIn(currentStaff, startLive, () => sb!.auth.signOut());
 }
 export async function restoreStaff(): Promise<StaffUser | null> {
   if (!sb) return null;

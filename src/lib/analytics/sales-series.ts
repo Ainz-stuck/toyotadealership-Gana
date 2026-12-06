@@ -100,7 +100,7 @@ export function buildSalesSeries(
   const buckets = new Map<string, { revenue: number; deals: number }>();
   for (const sale of sales) {
     if (sale.status !== "Completed") continue;
-    const d = toDate(sale.dateIso ?? sale.date ?? "", now);
+    const d = toDate(sale.dateIso || sale.date || "", now);
     if (isNaN(+d)) continue;
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const prev = buckets.get(key) ?? { revenue: 0, deals: 0 };

@@ -318,7 +318,11 @@ export default function AdminApp() {
       formatted.advisor = "Unassigned";
     }
     for (const field of config.fields) {
-      if (field.type !== "date" || !formatted[field.key]) continue;
+      if (field.type !== "date") continue;
+      if (!formatted[field.key]) {
+        if (activePage === "sales") formatted.dateIso = "";
+        continue;
+      }
       const iso = toIso(formatted[field.key]);
       if (iso) {
         formatted[field.key] = new Date(`${iso}T00:00:00`).toLocaleDateString(

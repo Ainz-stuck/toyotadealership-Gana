@@ -5,11 +5,14 @@ import {
   cat,
   contactPatch,
   friendlyDbError,
+  mutateLiveRow,
   num,
   parseWhen,
+  removeLiveRow,
   statusClass,
   toIso,
   validateFields,
+  verifyStaffSignIn,
 } from "../src/lib/supabase/live-helpers.ts";
 
 test("contactPatch clears the opposite contact field", () => {
@@ -251,4 +254,53 @@ test("live mappers define explicit column projections and omit staff user_id", (
   assert.match(friendlyDbError("duplicate key value violates unique constraint"), /already exists/);
   assert.match(friendlyDbError("violates foreign key constraint"), /referenced by other records/);
   assert.match(friendlyDbError("new row violates row-level security policy"), /permission/);
+});
+
+test("mutateLiveRow, removeLiveRow, and verifyStaffSignIn enforce guards and clean up failed logins", async () => {
+  const maps = buildLiveMaps((n) => String(n ?? ""));
+
+  await assert.rejects(
+    mutateLiveRow(maps.activity, { action: "Test" }, true, async () => ({ data: [], error: null })),
+    /read-only/,
+  );
+  await assert.rejects(
+    mutateLiveRow(maps.vehicles, { vehicle: "RAV4", stock: "S1", type: "SUV", price: "100", status: "Available" }, true, async () => ({
+      data: [],
+      error: null,
+    })),
+    /could not be created/,
+  );
+  await assert.rejects(
+    mutateLiveRow(maps.vehicles, { vehicle: "RAV4", stock: "S1", type: "SUV", price: "100", status: "Available" }, false, async () => ({
+      data: [],
+      error: null,
+    })),
+    /could not be updated/,
+  );
+  const created = await mutateLiveRow(
+    maps.vehicles,
+    { vehicle: "RAV4", stock: "S1", type: "SUV", price: "100", status: "Available" },
+    true,
+    async () => ({ data: [{ id: "v-1" }], error: null }),
+  );
+  assert.equal(created.id, "v-1");
+
+  await assert.rejects(
+    removeLiveRow(maps.vehicles, async () => ({ data: [], error: null })),
+    /could not be deleted/,
+  );
+
+  let signedOut = false;
+  await assert.rejects(
+    verifyStaffSignIn(
+      async () => null,
+      async () => {},
+      async () => {
+        signedOut = true;
+        return { error: null };
+      },
+    ),
+    /doesn't have staff access/,
+  );
+  assert.equal(signedOut, true);
 });

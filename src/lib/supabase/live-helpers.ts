@@ -67,6 +67,74 @@ export const friendlyDbError = (message: string) =>
         ? "You don't have permission to do that."
         : message;
 
+export async function mutateLiveRow(
+  m: Mapper | undefined,
+  row: Record<string, string>,
+  isNew: boolean,
+  run: (
+    table: string,
+    payload: RawRow,
+    columns: string,
+  ) => Promise<{ data: RawRow[] | null; error: { message: string } | null }>,
+): Promise<RawRow> {
+  if (!m?.to) {
+    throw new Error(
+      "This page is read-only. Activity is recorded automatically.",
+    );
+  }
+  const payload = m.to(row, isNew);
+  const { data, error } = await run(m.table, payload, m.columns);
+  if (error) throw new Error(friendlyDbError(error.message));
+  if (!data?.length) {
+    throw new Error(
+      `This record could not be ${isNew ? "created" : "updated"} (you may lack permission or it was already removed).`,
+    );
+  }
+  return data[0];
+}
+
+export async function removeLiveRow(
+  m: Mapper | undefined,
+  run: (
+    table: string,
+  ) => Promise<{ data: unknown[] | null; error: { message: string } | null }>,
+): Promise<void> {
+  if (!m?.to) {
+    throw new Error(
+      "This page is read-only. Activity is recorded automatically.",
+    );
+  }
+  const { data, error } = await run(m.table);
+  if (error) throw new Error(friendlyDbError(error.message));
+  if (!data?.length) {
+    throw new Error(
+      "This record could not be deleted (you may lack permission or it was already removed).",
+    );
+  }
+}
+
+export async function verifyStaffSignIn<T>(
+  loadStaff: () => Promise<T | null>,
+  onVerified: () => Promise<void>,
+  signOut: () => Promise<{ error: { message: string } | null }>,
+): Promise<T> {
+  try {
+    const staff = await loadStaff();
+    if (!staff) throw new Error("This account doesn't have staff access.");
+    await onVerified();
+    return staff;
+  } catch (error) {
+    const { error: signOutError } = await signOut();
+    if (signOutError) {
+      console.error("Could not clear the rejected staff session.", signOutError);
+      throw new Error(
+        "Sign-in failed and the session could not be cleared. Contact an administrator.",
+      );
+    }
+    throw error;
+  }
+}
+
 export function validateFields(fields: Field[], values: Record<string, string>) {
   for (const field of fields) {
     const raw = (values[field.key] ?? "").trim();
