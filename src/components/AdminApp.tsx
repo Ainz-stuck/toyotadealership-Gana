@@ -536,7 +536,7 @@ export default function AdminApp() {
                         </div>
                       </div>
                       <RecordTable
-                        key={activePage}
+                        key={`${activePage}-${safePage}-${search}-${statusFilter}`}
                         config={config}
                         rows={pageRows}
                         readOnly={isReadOnlyActivity}

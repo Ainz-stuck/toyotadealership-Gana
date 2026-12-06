@@ -300,14 +300,6 @@ a {
   cursor: pointer;
 }
 
-.top-icon-button {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  font-size: 14px;
-}
-
 .notification-button {
   color: #616d79;
 }
@@ -546,41 +538,6 @@ p {
 .status-neutral {
   background: #f2f3f5;
   color: #686c74;
-}
-
-.page-footer {
-  display: flex;
-  min-height: 60px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  color: #77828e;
-  font-size: 11px;
-}
-
-.page-footer > span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.page-footer a:hover {
-  color: var(--text);
-}
-
-.footer-action {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.footer-action:hover {
-  color: var(--text);
 }
 
 .records-page {
@@ -2955,10 +2912,6 @@ select {
   .record-summary-icon {
     top: 12px;
     right: 12px;
-  }
-
-  .report-comparison-chart {
-    height: 160px;
   }
 
   .login-card {
