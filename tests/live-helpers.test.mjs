@@ -130,9 +130,11 @@ test("statusClass maps operational statuses to semantic badge classes", () => {
   assert.equal(statusClass("In stock"), "status-positive");
   assert.equal(statusClass("Low stock"), "status-pending");
   assert.equal(statusClass("On order"), "status-pending");
+  assert.equal(statusClass("In progress"), "status-pending");
   assert.equal(statusClass("Cancelled"), "status-muted");
   assert.equal(statusClass("New"), "status-blue");
   assert.equal(statusClass("Follow-up"), "status-orange");
+  assert.equal(statusClass("Waiting parts"), "status-orange");
   assert.equal(statusClass("Unknown"), "status-neutral");
 });
 
@@ -162,4 +164,47 @@ test("live mappers define explicit column projections and omit staff user_id", (
     assert.ok(mapper.columns && !mapper.columns.includes("*"), `${key} uses explicit columns`);
   }
   assert.equal(/\buser_id\b/.test(maps.staff.columns), false);
+
+  const inquiryRow = maps["inquiries-services"].from(
+    {
+      id: "is-1",
+      customer_name: "Daniel Brooks",
+      vehicle_name: "Tacoma TRD Sport",
+      category: "Service & repair",
+      details: "Brake pad replacement",
+      email: "daniel@email.com",
+      phone: null,
+      service_date: "2026-12-07",
+      status: "In progress",
+    },
+    { salesByName: new Map() },
+  );
+  assert.equal(inquiryRow.type, "Service & repair");
+  assert.equal(inquiryRow.contact, "daniel@email.com");
+  assert.equal(inquiryRow.date, "Dec 7, 2026");
+
+  const inquiryPayload = maps["inquiries-services"].to(
+    {
+      customer: "Emily Carter",
+      vehicle: "RAV4 Hybrid XSE",
+      type: "Car inquiry",
+      details: "Financing quote",
+      contact: "09171234567",
+      date: "Dec 7, 2026",
+      status: "New",
+    },
+    true,
+  );
+  assert.equal(inquiryPayload.category, "Car inquiry");
+  assert.equal(inquiryPayload.phone, "09171234567");
+  assert.equal(inquiryPayload.email, null);
+  assert.equal(inquiryPayload.service_date, "2026-12-07");
+
+  assert.match(
+    validateFields(
+      [{ key: "type", label: "Type", placeholder: "", options: ["Car inquiry", "Service & repair"] }],
+      { type: "Invalid" },
+    ),
+    /Select a valid type/,
+  );
 });

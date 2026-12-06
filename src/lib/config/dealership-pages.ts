@@ -19,6 +19,11 @@ export const navigation: {
       { key: "sales", label: "Sales & transactions", glyph: "sales" },
       { key: "units", label: "Inventory", glyph: "inventory" },
       { key: "test-drives", label: "Test drives", glyph: "test-drives" },
+      {
+        key: "inquiries-services",
+        label: "Inquiries & services",
+        glyph: "inquiries",
+      },
     ],
   },
   {
@@ -370,5 +375,77 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
     dateKey: "date",
     statuses: ["Scheduled", "Confirmed", "Completed", "Reschedule"],
     actionLabel: "Schedule a drive",
+  },
+  "inquiries-services": {
+    title: "Inquiries & services",
+    description:
+      "Track customer car inquiries alongside vehicle service and repair requests.",
+    tableTitle: "Inquiries & service queue",
+    summaryStats: [
+      {
+        label: "Total entries",
+        note: "Inquiries and service jobs",
+        icon: "inquiries",
+      },
+      {
+        label: "Car inquiries",
+        note: "Customer questions by model",
+        icon: "customers",
+      },
+      {
+        label: "Service & repair",
+        note: "Maintenance and repair requests",
+        icon: "vehicles",
+      },
+      {
+        label: "Completed",
+        note: "Resolved or finished",
+        icon: "reports",
+      },
+    ],
+    columns: [
+      { key: "customer", label: "Customer" },
+      { key: "vehicle", label: "Vehicle" },
+      { key: "type", label: "Type" },
+      { key: "details", label: "Details" },
+      { key: "status", label: "Status" },
+      { key: "date", label: "Date" },
+    ],
+    fields: [
+      { key: "customer", label: "Customer name", placeholder: "Full name" },
+      {
+        key: "vehicle",
+        label: "Vehicle",
+        placeholder: "e.g. RAV4 Hybrid XSE",
+      },
+      {
+        key: "type",
+        label: "Type",
+        placeholder: "Select type",
+        options: ["Car inquiry", "Service & repair"],
+      },
+      {
+        key: "details",
+        label: "Inquiry or service details",
+        placeholder: "e.g. Financing quote or brake pad repair",
+      },
+      {
+        key: "contact",
+        label: "Email or phone",
+        placeholder: "name@example.com",
+        required: false,
+      },
+      {
+        key: "date",
+        label: "Date",
+        placeholder: "e.g. Dec 7, 2026",
+        type: "date",
+        required: false,
+      },
+    ],
+    statusKey: "status",
+    dateKey: "date",
+    statuses: ["New", "In progress", "Waiting parts", "Completed"],
+    actionLabel: "Add inquiry / service",
   },
 };

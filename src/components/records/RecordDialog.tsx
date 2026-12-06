@@ -27,7 +27,7 @@ export default function RecordDialog({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       config.fields.map((field) => {
-        const val = row?.[field.key] ?? "";
+        const val = row?.[field.key] ?? field.options?.[0] ?? "";
         return [field.key, val === "—" ? "" : val];
       }),
     ),
@@ -131,20 +131,35 @@ export default function RecordDialog({
               {config.fields.map((field) => (
                 <label className="form-field" key={field.key}>
                   <span>{field.label}</span>
-                  <input
-                    type={
-                      field.type === "date" ? "text" : (field.type ?? "text")
-                    }
-                    min={field.min}
-                    max={field.max}
-                    value={values[field.key] ?? ""}
-                    placeholder={field.placeholder}
-                    disabled={submitting}
-                    onChange={(event) => {
-                      setValues({ ...values, [field.key]: event.target.value });
-                      if (error) setError("");
-                    }}
-                  />
+                  {field.options?.length ? (
+                    <select
+                      value={values[field.key] ?? field.options[0]}
+                      disabled={submitting}
+                      onChange={(event) => {
+                        setValues({ ...values, [field.key]: event.target.value });
+                        if (error) setError("");
+                      }}
+                    >
+                      {field.options.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={
+                        field.type === "date" ? "text" : (field.type ?? "text")
+                      }
+                      min={field.min}
+                      max={field.max}
+                      value={values[field.key] ?? ""}
+                      placeholder={field.placeholder}
+                      disabled={submitting}
+                      onChange={(event) => {
+                        setValues({ ...values, [field.key]: event.target.value });
+                        if (error) setError("");
+                      }}
+                    />
+                  )}
                 </label>
               ))}
               {config.statuses && (

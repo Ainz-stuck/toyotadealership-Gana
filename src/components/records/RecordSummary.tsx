@@ -83,6 +83,16 @@ function summaryValue(config: PageConfig, label: string, rows: DataRow[]) {
     if (label === "Total test drives") return String(rows.length);
     return String(countStatus(label));
   }
+  if (config.title === "Inquiries & services") {
+    if (label === "Total entries") return String(rows.length);
+    if (label === "Car inquiries") {
+      return String(rows.filter((row) => row.type === "Car inquiry").length);
+    }
+    if (label === "Service & repair") {
+      return String(rows.filter((row) => row.type === "Service & repair").length);
+    }
+    return String(countStatus(label));
+  }
   return String(rows.length);
 }
 

@@ -207,5 +207,72 @@ export default function RecordInsights({
     );
   }
 
+  if (page === "inquiries-services") {
+    const inquiryCount = rows.filter((row) => row.type === "Car inquiry").length;
+    const serviceCount = rows.filter((row) => row.type === "Service & repair").length;
+    const openCount = rows.filter(
+      (row) => row.status?.toLowerCase() !== "completed",
+    ).length;
+
+    return (
+      <section
+        className="record-insights-grid"
+        aria-label="Inquiries and service summaries"
+      >
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading">
+              <div>
+                <h2>Queue by category</h2>
+                <p>Customer vehicle inquiries vs service jobs</p>
+              </div>
+            </div>
+            <div className="insight-stat-list">
+              <div>
+                <span>Car inquiries</span>
+                <strong>{inquiryCount}</strong>
+              </div>
+              <div>
+                <span>Service &amp; repair requests</span>
+                <strong>{serviceCount}</strong>
+              </div>
+              <div>
+                <span>Open items requiring follow-up</span>
+                <strong>{openCount}</strong>
+              </div>
+            </div>
+          </article>
+        </div>
+        <div className="bezel-shell">
+          <article className="bezel-core admin-panel insight-panel">
+            <div className="admin-panel-heading">
+              <div>
+                <h2>Recent requests</h2>
+                <p>Latest inquiries and repair updates</p>
+              </div>
+            </div>
+            <div className="insight-row-list">
+              {rows.slice(0, 4).map((row) => (
+                <div key={row.id}>
+                  <strong>
+                    {row.customer} · {row.vehicle}
+                  </strong>
+                  <span>
+                    {row.type} · {row.status}
+                  </span>
+                </div>
+              ))}
+              {!rows.length && (
+                <p className="dashboard-empty">
+                  No inquiry or service records are available.
+                </p>
+              )}
+            </div>
+          </article>
+        </div>
+      </section>
+    );
+  }
+
   return null;
 }

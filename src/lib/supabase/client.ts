@@ -105,6 +105,7 @@ async function startLive() {
     ["units", "units"],
     ["staff", "staff"],
     ["activity_log", "activity"],
+    ["inquiries_services", "inquiries-services"],
   ];
   for (const [table, page] of tablePages) {
     c = c.on(

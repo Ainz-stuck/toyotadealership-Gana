@@ -18,14 +18,14 @@ export function statusClass(status: string) {
   if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {
     return "status-positive";
   }
-  if (["reserved", "processing", "scheduled", "invited", "low stock", "on order"].includes(value)) {
+  if (["reserved", "processing", "scheduled", "invited", "low stock", "on order", "in progress"].includes(value)) {
     return "status-pending";
   }
   if (["sold", "suspended", "cancelled", "review needed", "reschedule"].includes(value)) {
     return "status-muted";
   }
   if (value === "new") return "status-blue";
-  if (value === "follow-up") return "status-orange";
+  if (["follow-up", "waiting parts"].includes(value)) return "status-orange";
   return "status-neutral";
 }
 
@@ -70,6 +70,9 @@ export function validateFields(fields: Field[], values: Record<string, string>) 
     }
     if (field.type === "date" && !toIso(raw)) {
       return `Enter a valid ${field.label.toLowerCase()} (e.g. Nov 28, 2026).`;
+    }
+    if (field.options?.length && !field.options.includes(raw)) {
+      return `Select a valid ${field.label.toLowerCase()}.`;
     }
     if (field.type === "number") {
       const value = Number(raw);
@@ -325,6 +328,31 @@ export function buildLiveMaps(
         ...parseWhen(v.date ?? ""),
         advisor_name: v.advisor && v.advisor !== "Unassigned" ? v.advisor : null,
         ...contactPatch(v.contact),
+        status: v.status,
+      }),
+    },
+    "inquiries-services": {
+      table: "inquiries_services",
+      order: "created_at",
+      columns:
+        "id, customer_name, vehicle_name, category, details, email, phone, service_date, status",
+      from: (r) => ({
+        id: str(r.id),
+        customer: str(r.customer_name),
+        vehicle: str(r.vehicle_name),
+        type: str(r.category) || "Car inquiry",
+        details: str(r.details),
+        contact: contactOf(r),
+        date: fmt(optStr(r.service_date)),
+        status: str(r.status),
+      }),
+      to: (v) => ({
+        customer_name: v.customer,
+        vehicle_name: v.vehicle,
+        category: v.type || "Car inquiry",
+        details: v.details,
+        ...contactPatch(v.contact),
+        service_date: toIso(v.date),
         status: v.status,
       }),
     },

@@ -7,7 +7,8 @@ export type PageKey =
   | "reports"
   | "staff"
   | "activity"
-  | "test-drives";
+  | "test-drives"
+  | "inquiries-services";
 
 export type NavigationIcon =
   | "overview"
@@ -16,6 +17,7 @@ export type NavigationIcon =
   | "customers"
   | "sales"
   | "test-drives"
+  | "inquiries"
   | "reports"
   | "staff"
   | "activity"
@@ -33,6 +35,7 @@ export type Field = {
   label: string;
   placeholder: string;
   type?: "text" | "number" | "email" | "date";
+  options?: string[];
   required?: boolean;
   min?: number;
   max?: number;
