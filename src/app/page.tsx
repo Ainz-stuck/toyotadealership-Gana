@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Dashboard from "./_components/dealership/Dashboard";
 import Login from "./_components/dealership/Login";
 import NavigationIcon from "./_components/dealership/NavigationIcon";
@@ -74,7 +74,6 @@ export default function Home() {
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
   const [notice, setNotice] = useState("");
   const [tablePage, setTablePage] = useState(1);
-  const searchRef = useRef<HTMLInputElement>(null);
   const pageSize = 5;
 
   useEffect(() => {
@@ -104,17 +103,6 @@ export default function Home() {
     const timeout = window.setTimeout(() => setNotice(""), 3200);
     return () => window.clearTimeout(timeout);
   }, [notice]);
-
-  useEffect(() => {
-    function handleSearchShortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", handleSearchShortcut);
-    return () => window.removeEventListener("keydown", handleSearchShortcut);
-  }, []);
 
   const config = pageConfig[activePage];
   const currentRows = rows[activePage] ?? [];
@@ -389,22 +377,6 @@ export default function Home() {
             <strong>{activePage === "overview" ? "Overview" : config?.title}</strong>
           </div>
           <div className="topbar-actions">
-            <label className="global-search">
-              <span>
-                <NavigationIcon name="search" />
-              </span>
-              <input
-                ref={searchRef}
-                aria-label="Search current page"
-                placeholder="Search anything..."
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setTablePage(1);
-                }}
-              />
-              <kbd>⌘ K</kbd>
-            </label>
             <button
               className="notification-button"
               aria-label={`Notifications, ${pendingTestDrives} test drive requests awaiting confirmation`}

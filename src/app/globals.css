@@ -254,7 +254,6 @@ a {
   gap: 16px;
 }
 
-.global-search,
 .table-search {
   display: flex;
   height: 42px;
@@ -267,18 +266,12 @@ a {
   color: var(--muted);
 }
 
-.global-search {
-  width: 280px;
-}
-
-.global-search > span,
 .table-search > span {
   color: #777b83;
   font-size: 19px;
   line-height: 1;
 }
 
-.global-search input,
 .table-search input {
   width: 100%;
   min-width: 0;
@@ -289,20 +282,9 @@ a {
   font-size: 13px;
 }
 
-.global-search input::placeholder,
 .table-search input::placeholder {
   color: #8c9097;
   opacity: 1;
-}
-
-.global-search kbd {
-  flex: 0 0 auto;
-  padding: 3px 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: #777a82;
-  font-family: inherit;
-  font-size: 10px;
 }
 
 .top-icon-button,
@@ -1097,14 +1079,6 @@ tbody tr:focus .row-edit {
     flex: 1;
   }
 
-  .global-search {
-    width: min(220px, 32vw);
-  }
-
-  .global-search kbd {
-    display: none;
-  }
-
   .topbar-actions {
     gap: 9px;
   }
@@ -1404,10 +1378,6 @@ select {
     border-radius: 22px;
   }
 
-  .global-search {
-    display: none;
-  }
-
   .content-area {
     padding: 24px 16px 0;
   }
@@ -1565,21 +1535,6 @@ select {
 
 .app-shell .topbar-actions {
   gap: 16px;
-}
-
-.app-shell .global-search {
-  width: 270px;
-  height: 40px;
-  border-color: var(--border);
-  border-radius: 8px;
-  background: var(--surface-soft);
-}
-
-.app-shell .global-search kbd {
-  border-color: var(--border);
-  border-radius: 4px;
-  background: #fff;
-  color: #787c82;
 }
 
 .app-shell .notification-button {
@@ -2829,10 +2784,6 @@ select {
     padding: 0 12px;
   }
 
-  .app-shell .global-search {
-    display: none;
-  }
-
   .app-shell .top-profile-info {
     display: none;
   }
@@ -3076,15 +3027,6 @@ select {
 }
 .app-shell .breadcrumbs { color: #8a909a; font-size: 12px; }
 .app-shell .breadcrumbs strong { color: #292d34; font-weight: 650; }
-.app-shell .global-search {
-  width: min(290px, 25vw);
-  height: 40px;
-  border: 1px solid #e6e9ee;
-  border-radius: 9px;
-  background: #f7f8fa;
-  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
-}
-.app-shell .global-search:focus-within { border-color: #e6a0a6; background: #fff; box-shadow: 0 0 0 3px #df1f2d12; }
 .app-shell .notification-button { border-radius: 9px; }
 .app-shell .top-profile { gap: 10px; padding: 4px 8px; border-radius: 10px; }
 .app-shell .top-profile:hover { background: #f5f6f8; }
@@ -3194,7 +3136,6 @@ select {
   .app-shell .topbar { min-height: 64px; padding: 0 17px; gap: 12px; }
   .app-shell .breadcrumbs { min-width: 0; font-size: 11px; }
   .app-shell .topbar-actions { gap: 8px; }
-  .app-shell .global-search { width: clamp(125px, 34vw, 220px); }
   .app-shell .top-profile-info { display: none; }
   .app-shell .top-profile { padding: 3px; }
   .app-shell .content-area { padding: 22px 16px 38px; }
@@ -3207,10 +3148,6 @@ select {
 @media (max-width: 480px) {
   .app-shell .breadcrumbs > span:first-child { display: none; }
   .app-shell .breadcrumbs .crumb-slash { display: none; }
-  .app-shell .global-search { width: 38px; padding: 0 9px; }
-  .app-shell .global-search input { width: 0; min-width: 0; opacity: 0; }
-  .app-shell .global-search:focus-within { width: min(190px, 48vw); }
-  .app-shell .global-search:focus-within input { width: 100%; opacity: 1; }
   .app-shell .content-area { padding: 18px 12px 30px; }
   .dashboard-metrics, .record-summary-grid, .report-summary-grid { gap: 10px; }
   .dashboard-metric { min-height: 108px; padding: 15px; }
@@ -3264,10 +3201,6 @@ select {
 :root[data-theme="dark"] .records-heading h1,
 :root[data-theme="dark"] .admin-panel-heading h2,
 :root[data-theme="dark"] .dashboard-quick-actions h2 { color: #edf0f5; }
-:root[data-theme="dark"] .app-shell .global-search,
-:root[data-theme="dark"] .app-shell .global-search:focus-within { background: #202731; border-color: #394452; color: #e7eaf0; }
-:root[data-theme="dark"] .app-shell .global-search input { color: #e7eaf0; }
-:root[data-theme="dark"] .app-shell .global-search input::placeholder,
 :root[data-theme="dark"] .app-shell input::placeholder,
 :root[data-theme="dark"] .app-shell textarea::placeholder { color: #8994a3; }
 :root[data-theme="dark"] .app-shell .theme-toggle { background: #252c36; border-color: #3b4553; color: #e7eaf0; }
@@ -3387,20 +3320,6 @@ select {
     inset 0 1px 0 rgb(255 255 255 / 85%),
     0 18px 44px -18px rgb(44 34 27 / 12%);
   backdrop-filter: blur(18px);
-}
-.app-shell .global-search {
-  border-radius: 999px;
-  border-color: var(--border);
-  background: var(--surface-soft);
-  transition:
-    border-color 320ms var(--motion-ease),
-    background-color 320ms var(--motion-ease),
-    box-shadow 320ms var(--motion-ease);
-}
-.app-shell .global-search:focus-within {
-  border-color: rgb(173 48 55 / 35%);
-  background: var(--surface);
-  box-shadow: 0 0 0 3px rgb(173 48 55 / 10%);
 }
 .app-shell .theme-toggle,
 .app-shell .logout-button {

@@ -19,7 +19,6 @@ export type NavigationIcon =
   | "reports"
   | "staff"
   | "activity"
-  | "search"
   | "bell";
 
 export type DataRow = Record<string, string> & { id: string };
