@@ -1,4 +1,4 @@
-import type { DataRow } from "./dealership";
+import type { DataRow } from "../../types/dealership";
 
 // shortcut: mirrors parseAmount in format.ts so node --experimental-strip-types --test can import this file directly without extensionless relative imports; unify when Node and tsconfig share .ts extensions.
 const amountOf = (value = "") => Number(value.replace(/[^\d.-]/g, "")) || 0;

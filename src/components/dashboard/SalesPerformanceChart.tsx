@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { formatCompactMoney, formatMoney } from "../../_lib/format";
-import type { DashboardAnalytics } from "../../_lib/sales-series";
+import type { DashboardAnalytics } from "@/lib/analytics/sales-series";
+import { formatCompactMoney, formatMoney } from "@/lib/config/format";
 
 type SalesPerformanceChartProps = {
   analytics: DashboardAnalytics;
@@ -46,7 +46,7 @@ export default function SalesPerformanceChart({
   const activeDelta =
     metric === "revenue" ? analytics.revenueDeltaPct : analytics.dealsDeltaPct;
   const activePoint =
-    hoveredIndex !== null ? analytics.series[hoveredIndex] ?? null : null;
+    hoveredIndex !== null ? (analytics.series[hoveredIndex] ?? null) : null;
 
   return (
     <div className="bezel-shell">
@@ -75,7 +75,11 @@ export default function SalesPerformanceChart({
             </p>
           </div>
           <div className="chart-toolbar">
-            <div className="segmented-control" role="group" aria-label="Chart metric">
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label="Chart metric"
+            >
               <button
                 type="button"
                 className={metric === "revenue" ? "is-active" : ""}
@@ -91,7 +95,11 @@ export default function SalesPerformanceChart({
                 Deals
               </button>
             </div>
-            <div className="segmented-control" role="group" aria-label="Chart period">
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label="Chart period"
+            >
               {([3, 6, 12] as const).map((windowMonths) => (
                 <button
                   key={windowMonths}
@@ -162,7 +170,9 @@ export default function SalesPerformanceChart({
               const curVal =
                 metric === "revenue" ? point.currentRevenue : point.currentDeals;
               const prevVal =
-                metric === "revenue" ? point.previousRevenue : point.previousDeals;
+                metric === "revenue"
+                  ? point.previousRevenue
+                  : point.previousDeals;
               const curHeight = chartMax ? (curVal / chartMax) * 100 : 0;
               const prevHeight = chartMax ? (prevVal / chartMax) * 100 : 0;
               const isFocused = hoveredIndex === index;
@@ -193,13 +203,15 @@ export default function SalesPerformanceChart({
                       <div>
                         <span>Current</span>
                         <b>
-                          {formatMoney(point.currentRevenue)} · {point.currentDeals}
+                          {formatMoney(point.currentRevenue)} ·{" "}
+                          {point.currentDeals}
                         </b>
                       </div>
                       <div>
                         <span>Prior</span>
                         <b>
-                          {formatMoney(point.previousRevenue)} · {point.previousDeals}
+                          {formatMoney(point.previousRevenue)} ·{" "}
+                          {point.previousDeals}
                         </b>
                       </div>
                     </div>

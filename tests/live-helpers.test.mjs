@@ -9,7 +9,7 @@ import {
   statusClass,
   toIso,
   validateFields,
-} from "../src/app/_lib/live-helpers.ts";
+} from "../src/lib/supabase/live-helpers.ts";
 
 test("contactPatch clears the opposite contact field", () => {
   assert.deepEqual(contactPatch("ana@toyota.ph"), {

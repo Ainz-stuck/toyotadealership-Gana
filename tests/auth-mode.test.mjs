@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveAuthMode } from "../src/app/_lib/auth-mode.ts";
+import { resolveAuthMode } from "../src/lib/supabase/auth-mode.ts";
 
 test("configured Supabase is used in production", () => {
   assert.equal(resolveAuthMode(true, "production"), "live");

@@ -1,15 +1,17 @@
 import { useMemo, useState } from "react";
-import type { DataRow, PageKey } from "../../_lib/dealership";
-import { formatMoney } from "../../_lib/format";
-import { statusClass } from "../../_lib/live-helpers";
-import { buildDashboardAnalytics } from "../../_lib/sales-series";
 import {
   DealPipelineCard,
   ModelStockList,
   TopModelsCard,
-} from "./AnalyticsPanels";
-import NavigationIcon from "./NavigationIcon";
-import SalesPerformanceChart, { formatDeltaLabel } from "./SalesPerformanceChart";
+} from "@/components/dashboard/AnalyticsPanels";
+import SalesPerformanceChart, {
+  formatDeltaLabel,
+} from "@/components/dashboard/SalesPerformanceChart";
+import NavigationIcon from "@/components/layout/NavigationIcon";
+import { buildDashboardAnalytics } from "@/lib/analytics/sales-series";
+import { formatMoney } from "@/lib/config/format";
+import { statusClass } from "@/lib/supabase/live-helpers";
+import type { DataRow, PageKey } from "@/types/dealership";
 
 type DashboardProps = {
   onNavigate: (page: PageKey) => void;
@@ -85,7 +87,10 @@ export default function Dashboard({
         </button>
       </header>
 
-      <section className="dashboard-bento-kpis" aria-label="Key dealership metrics">
+      <section
+        className="dashboard-bento-kpis"
+        aria-label="Key dealership metrics"
+      >
         <div className="bezel-shell kpi-hero-shell">
           <article className="bezel-core kpi-hero">
             <div className="kpi-hero-top">
@@ -178,7 +183,10 @@ export default function Dashboard({
         </div>
       </section>
 
-      <section className="dashboard-main-grid" aria-label="Sales and inventory analytics">
+      <section
+        className="dashboard-main-grid"
+        aria-label="Sales and inventory analytics"
+      >
         <SalesPerformanceChart
           analytics={analytics}
           months={months}
@@ -267,7 +275,10 @@ export default function Dashboard({
         </div>
       </section>
 
-      <section className="dashboard-analytics-secondary" aria-label="Pipeline and model revenue">
+      <section
+        className="dashboard-analytics-secondary"
+        aria-label="Pipeline and model revenue"
+      >
         <DealPipelineCard
           pipeline={analytics.pipeline}
           onAction={() => onNavigate("sales")}
@@ -329,7 +340,10 @@ export default function Dashboard({
         </section>
       </div>
 
-      <section className="dashboard-lower-grid" aria-label="Recent dealership activity">
+      <section
+        className="dashboard-lower-grid"
+        aria-label="Recent dealership activity"
+      >
         <div className="bezel-shell">
           <article className="bezel-core admin-panel recent-sales">
             <div className="admin-panel-heading">

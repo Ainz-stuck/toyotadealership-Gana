@@ -1,7 +1,8 @@
-import type { NavigationIcon as NavigationIconName } from "../../_lib/dealership";
+import type { NavigationIcon as NavigationIconName } from "@/types/dealership";
 
 const navigationIconPaths: Record<NavigationIconName, string> = {
-  overview: "M3.5 3.5h7v7h-7zM13.5 3.5h7v4h-7zM13.5 10.5h7v10h-7zM3.5 13.5h7v7h-7z",
+  overview:
+    "M3.5 3.5h7v7h-7zM13.5 3.5h7v4h-7zM13.5 10.5h7v10h-7zM3.5 13.5h7v7h-7z",
   vehicles:
     "M3 13l1.8-5.2A2 2 0 0 1 6.7 6.5h10.6a2 2 0 0 1 1.9 1.3L21 13v5h-2v-2H5v2H3zm3.3-4.5-1.1 3h13.6l-1.1-3a.6.6 0 0 0-.6-.4H6.9a.6.6 0 0 0-.6.4zM6 13.5h2v1H6zm10 0h2v1h-2z",
   inventory: "M4 4.5h16v4H4zM4 10h16v4H4zM4 15.5h16v4H4z",

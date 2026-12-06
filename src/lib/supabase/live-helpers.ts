@@ -1,4 +1,4 @@
-import type { DataRow, Field, PageKey } from "./dealership";
+import type { DataRow, Field, PageKey } from "../../types/dealership";
 
 export type RawRow = Record<string, unknown>;
 export type Ctx = { salesByName: Map<string, number> };

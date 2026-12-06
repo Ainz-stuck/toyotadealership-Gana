@@ -3,10 +3,10 @@ import {
   type SupabaseClient,
   type RealtimeChannel,
 } from "@supabase/supabase-js";
-import { resolveAuthMode } from "./auth-mode";
-import type { DataRow, PageKey } from "./dealership";
-import { formatMoney } from "./format";
-import { buildLiveMaps, type RawRow } from "./live-helpers";
+import { formatMoney } from "@/lib/config/format";
+import { resolveAuthMode } from "@/lib/supabase/auth-mode";
+import { buildLiveMaps, type RawRow } from "@/lib/supabase/live-helpers";
+import type { DataRow, PageKey } from "@/types/dealership";
 
 type Rows = Partial<Record<PageKey, DataRow[]>>;
 

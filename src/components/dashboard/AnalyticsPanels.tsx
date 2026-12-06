@@ -1,9 +1,9 @@
-import { formatMoney } from "../../_lib/format";
 import type {
   InventoryModelHealth,
   ModelRevenue,
   PipelineBucket,
-} from "../../_lib/sales-series";
+} from "@/lib/analytics/sales-series";
+import { formatMoney } from "@/lib/config/format";
 
 export function ModelStockList({
   models,
@@ -138,7 +138,9 @@ export function TopModelsCard({
               <div className="snapshot-track" aria-hidden="true">
                 <i style={{ width: `${item.sharePct}%` }} />
               </div>
-              <b className="model-revenue-value">{formatMoney(item.revenue)}</b>
+              <b className="model-revenue-value">
+                {formatMoney(item.revenue)}
+              </b>
             </div>
           ))}
           {!topModels.length && (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildDashboardAnalytics, buildSalesSeries } from "../src/app/_lib/sales-series.ts";
+import { buildDashboardAnalytics, buildSalesSeries } from "../src/lib/analytics/sales-series.ts";
 
 test("buildSalesSeries computes current and prior period revenue and deal counts", () => {
   const now = new Date(2026, 11, 4);

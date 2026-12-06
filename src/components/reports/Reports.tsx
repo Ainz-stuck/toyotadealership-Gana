@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
-import type { DataRow, PageKey } from "../../_lib/dealership";
-import { formatMoney } from "../../_lib/format";
-import { statusClass } from "../../_lib/live-helpers";
-import { buildDashboardAnalytics } from "../../_lib/sales-series";
 import {
   DealPipelineCard,
   ModelStockList,
   TopModelsCard,
-} from "./AnalyticsPanels";
-import SalesPerformanceChart, { formatDeltaLabel } from "./SalesPerformanceChart";
+} from "@/components/dashboard/AnalyticsPanels";
+import SalesPerformanceChart, {
+  formatDeltaLabel,
+} from "@/components/dashboard/SalesPerformanceChart";
+import { buildDashboardAnalytics } from "@/lib/analytics/sales-series";
+import { formatMoney } from "@/lib/config/format";
+import { statusClass } from "@/lib/supabase/live-helpers";
+import type { DataRow, PageKey } from "@/types/dealership";
 
 export default function Reports({
   onNavigate,
@@ -51,10 +53,17 @@ export default function Reports({
   return (
     <div className="reports-content">
       <div className="bezel-shell">
-        <section className="bezel-core report-controls" aria-label="Report filters">
+        <section
+          className="bezel-core report-controls"
+          aria-label="Report filters"
+        >
           <div className="report-control-group">
             <span>Report view</span>
-            <div className="segmented-control" role="group" aria-label="Report type">
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label="Report type"
+            >
               <button
                 type="button"
                 className={reportType === "sales" ? "is-active" : ""}
@@ -75,7 +84,11 @@ export default function Reports({
           {reportType === "sales" && (
             <div className="report-control-group">
               <span>Reporting period</span>
-              <div className="segmented-control" role="group" aria-label="Reporting period">
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label="Reporting period"
+              >
                 {([3, 6, 12] as const).map((windowMonths) => (
                   <button
                     key={windowMonths}
@@ -109,7 +122,10 @@ export default function Reports({
 
       {reportType === "sales" ? (
         <>
-          <section className="report-summary-grid" aria-label="Sales report summary">
+          <section
+            className="report-summary-grid"
+            aria-label="Sales report summary"
+          >
             <div className="bezel-shell">
               <article className="bezel-core report-summary-card">
                 <div className="report-card-head">
@@ -268,7 +284,10 @@ export default function Reports({
         </>
       ) : (
         <>
-          <section className="report-summary-grid" aria-label="Inventory report summary">
+          <section
+            className="report-summary-grid"
+            aria-label="Inventory report summary"
+          >
             <div className="bezel-shell">
               <article className="bezel-core report-summary-card">
                 <span>Total fleet units</span>
@@ -382,7 +401,9 @@ export default function Reports({
                       <tr key={row.id}>
                         <td>{row.model || "—"}</td>
                         <td>{row.year || "—"}</td>
-                        <td className="tabular-cell">{row.available || "0"}</td>
+                        <td className="tabular-cell">
+                          {row.available || "0"}
+                        </td>
                         <td className="tabular-cell">{row.reserved || "0"}</td>
                         <td>
                           <span

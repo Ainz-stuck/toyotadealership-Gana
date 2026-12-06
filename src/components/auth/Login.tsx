@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { authUnavailable, live, staffSignIn, type StaffUser } from "@/app/_lib/dealership-live";
+import {
+  authUnavailable,
+  live,
+  staffSignIn,
+  type StaffUser,
+} from "@/lib/supabase/client";
 
 export default function Login({
   onLogin,
@@ -28,7 +33,10 @@ export default function Login({
         onLogin(await staffSignIn(email.trim(), password));
       } else {
         const name = email.split("@")[0].split(/[._-]/)[0];
-        onLogin({ name: name.charAt(0).toUpperCase() + name.slice(1), role: "Demo user" });
+        onLogin({
+          name: name.charAt(0).toUpperCase() + name.slice(1),
+          role: "Demo user",
+        });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not sign in.");
@@ -41,7 +49,10 @@ export default function Login({
     return (
       <main className="login-screen">
         <div className="bezel-shell login-bezel">
-          <section className="bezel-core login-card" aria-labelledby="login-unavailable-title">
+          <section
+            className="bezel-core login-card"
+            aria-labelledby="login-unavailable-title"
+          >
             <div className="login-brand">
               <span className="toyota-mark">T</span>
               <span>
@@ -51,7 +62,9 @@ export default function Login({
             <div className="login-heading">
               <span className="eyebrow">Administrator access</span>
               <h1 id="login-unavailable-title">Sign-in unavailable</h1>
-              <p className="login-intro">Administrator sign-in is not configured for this deployment.</p>
+              <p className="login-intro">
+                Administrator sign-in is not configured for this deployment.
+              </p>
             </div>
           </section>
         </div>
@@ -77,7 +90,9 @@ export default function Login({
           <div className="login-heading">
             <span className="eyebrow">Administrator access</span>
             <h1 id="login-title">Sign in</h1>
-            <p className="login-intro">Use your dealership staff account to continue.</p>
+            <p className="login-intro">
+              Use your dealership staff account to continue.
+            </p>
           </div>
           <label className="form-field">
             <span>Email address</span>
@@ -116,9 +131,16 @@ export default function Login({
               {error}
             </p>
           )}
-          <button className="button button-primary cta-pill login-submit" type="submit" disabled={submitting}>
+          <button
+            className="button button-primary cta-pill login-submit"
+            type="submit"
+            disabled={submitting}
+          >
             <span>{submitting ? "Signing in..." : "Sign in"}</span>
-            <span className="cta-pill-icon login-submit-icon" aria-hidden="true">
+            <span
+              className="cta-pill-icon login-submit-icon"
+              aria-hidden="true"
+            >
               <svg viewBox="0 0 24 24" fill="none">
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
