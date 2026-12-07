@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import type { DashboardAnalytics } from "@/lib/analytics/sales-series";
+import {
+  levelForTimeSlice,
+  type DashboardAnalytics,
+  type TimeSlice,
+} from "@/lib/analytics/sales-series";
 import { formatCompactMoney, formatMoney } from "@/lib/config/format";
 
 type SalesPerformanceChartProps = {
@@ -8,6 +12,11 @@ type SalesPerformanceChartProps = {
   onMonthsChange: (months: 3 | 6 | 12) => void;
   metric: "revenue" | "deals";
   onMetricChange: (metric: "revenue" | "deals") => void;
+  useDrillSeries?: boolean;
+  onToggleDrillSeries?: (enabled: boolean) => void;
+  timeSlice?: TimeSlice;
+  onDrillTime?: (next: TimeSlice) => void;
+  onRollUpTime?: () => void;
 };
 
 export function formatDeltaLabel(delta: number | null) {
@@ -16,12 +25,24 @@ export function formatDeltaLabel(delta: number | null) {
   return `${sign}${delta}% vs prior`;
 }
 
+const levelSubtitle: Record<string, string> = {
+  year: "Click any year bar to drill into quarters",
+  quarter: "Quarters vs prior year · click a bar for months",
+  month: "Months vs prior year · click a bar for days",
+  day: "Daily breakdown vs prior month",
+};
+
 export default function SalesPerformanceChart({
   analytics,
   months,
   onMonthsChange,
   metric,
   onMetricChange,
+  useDrillSeries = false,
+  onToggleDrillSeries,
+  timeSlice = {},
+  onDrillTime,
+  onRollUpTime,
 }: SalesPerformanceChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -47,6 +68,12 @@ export default function SalesPerformanceChart({
     metric === "revenue" ? analytics.revenueDeltaPct : analytics.dealsDeltaPct;
   const activePoint =
     hoveredIndex !== null ? (analytics.series[hoveredIndex] ?? null) : null;
+  const drillLevel = levelForTimeSlice(timeSlice);
+  const canRollUp =
+    timeSlice.year != null ||
+    timeSlice.quarter != null ||
+    timeSlice.month != null;
+  const columnCount = Math.max(1, analytics.series.length);
 
   return (
     <div className="bezel-shell">
@@ -71,10 +98,24 @@ export default function SalesPerformanceChart({
               {metric === "revenue"
                 ? `${formatMoney(analytics.periodRevenue)} closed`
                 : `${analytics.periodDeals} completed deals`}{" "}
-              over the last {months} months vs prior {months} months
+              {useDrillSeries
+                ? `· ${levelSubtitle[drillLevel]}`
+                : `over the last ${months} months · click any month for days`}
             </p>
           </div>
           <div className="chart-toolbar">
+            {canRollUp && onRollUpTime && (
+              <button
+                type="button"
+                className="button button-outline bi-btn"
+                onClick={() => {
+                  onRollUpTime();
+                  setHoveredIndex(null);
+                }}
+              >
+                ↑ Roll up
+              </button>
+            )}
             <div
               className="segmented-control"
               role="group"
@@ -100,12 +141,27 @@ export default function SalesPerformanceChart({
               role="group"
               aria-label="Chart period"
             >
+              {onToggleDrillSeries && (
+                <button
+                  type="button"
+                  className={useDrillSeries ? "is-active" : ""}
+                  onClick={() => {
+                    onToggleDrillSeries(true);
+                    setHoveredIndex(null);
+                  }}
+                >
+                  BI Drill
+                </button>
+              )}
               {([3, 6, 12] as const).map((windowMonths) => (
                 <button
                   key={windowMonths}
                   type="button"
-                  className={months === windowMonths ? "is-active" : ""}
+                  className={
+                    !useDrillSeries && months === windowMonths ? "is-active" : ""
+                  }
                   onClick={() => {
+                    onToggleDrillSeries?.(false);
                     onMonthsChange(windowMonths);
                     setHoveredIndex(null);
                   }}
@@ -144,7 +200,7 @@ export default function SalesPerformanceChart({
                 </span>
               </>
             ) : (
-              <span>Hover or focus any month for breakdown</span>
+              <span>Hover or click a bar to drill down</span>
             )}
           </div>
         </div>
@@ -152,7 +208,7 @@ export default function SalesPerformanceChart({
         <div
           className="sales-chart"
           role="region"
-          aria-label={`Monthly ${metric} comparison for the last ${months} months`}
+          aria-label={`Sales ${metric} comparison`}
         >
           <div className="sales-chart-grid" aria-hidden="true">
             {yTicks.map((tick, index) => (
@@ -161,9 +217,10 @@ export default function SalesPerformanceChart({
           </div>
           <div
             className="sales-chart-columns"
-            data-months={months}
+            data-months={columnCount}
+            data-dense={columnCount > 12 ? "true" : undefined}
             style={{
-              gridTemplateColumns: `repeat(${months}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
             }}
           >
             {analytics.series.map((point, index) => {
@@ -176,17 +233,36 @@ export default function SalesPerformanceChart({
               const curHeight = chartMax ? (curVal / chartMax) * 100 : 0;
               const prevHeight = chartMax ? (prevVal / chartMax) * 100 : 0;
               const isFocused = hoveredIndex === index;
+              const canDrill = Boolean(point.nextSlice && onDrillTime);
 
               return (
                 <div
                   key={`${point.month}-${index}`}
-                  className={`sales-chart-month ${isFocused ? "is-hovered" : ""}`}
+                  className={`sales-chart-month ${isFocused ? "is-hovered" : ""} ${canDrill ? "is-drillable" : ""}`}
+                  role={canDrill ? "button" : undefined}
                   tabIndex={0}
                   onMouseEnter={() => setHoveredIndex(index)}
                   onMouseLeave={() => setHoveredIndex(null)}
                   onFocus={() => setHoveredIndex(index)}
                   onBlur={() => setHoveredIndex(null)}
-                  aria-label={`${point.month}: current ${formatMoney(point.currentRevenue)} (${point.currentDeals} deals), prior ${formatMoney(point.previousRevenue)} (${point.previousDeals} deals)`}
+                  onClick={() => {
+                    if (point.nextSlice && onDrillTime) {
+                      onDrillTime(point.nextSlice);
+                      setHoveredIndex(null);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      (event.key === "Enter" || event.key === " ") &&
+                      point.nextSlice &&
+                      onDrillTime
+                    ) {
+                      event.preventDefault();
+                      onDrillTime(point.nextSlice);
+                      setHoveredIndex(null);
+                    }
+                  }}
+                  aria-label={`${point.month}: current ${formatMoney(point.currentRevenue)} (${point.currentDeals} deals), prior ${formatMoney(point.previousRevenue)} (${point.previousDeals} deals)${canDrill ? ". Click to drill down." : ""}`}
                 >
                   {isFocused && (
                     <div

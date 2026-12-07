@@ -4,11 +4,24 @@ import {
   ModelStockList,
   TopModelsCard,
 } from "@/components/dashboard/AnalyticsPanels";
+import BiBreadcrumbs, {
+  inventoryCrumbs,
+  productCrumbs,
+  timeCrumbs,
+} from "@/components/dashboard/BiBreadcrumbs";
 import SalesPerformanceChart, {
   formatDeltaLabel,
 } from "@/components/dashboard/SalesPerformanceChart";
 import NavigationIcon from "@/components/layout/NavigationIcon";
-import { buildDashboardAnalytics } from "@/lib/analytics/sales-series";
+import {
+  buildDashboardAnalytics,
+  rollUpInventorySlice,
+  rollUpProductSlice,
+  rollUpTimeSlice,
+  type InventorySlice,
+  type ProductSlice,
+  type TimeSlice,
+} from "@/lib/analytics/sales-series";
 import { formatMoney } from "@/lib/config/format";
 import { statusClass } from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
@@ -16,6 +29,7 @@ import type { DataRow, PageKey } from "@/types/dealership";
 type DashboardProps = {
   onNavigate: (page: PageKey) => void;
   onExportInventory: () => void;
+  onExportRows?: (page: PageKey, rows: DataRow[], filename?: string) => void;
   recentActivity: DataRow[];
   recentSales: DataRow[];
   inventoryRows: DataRow[];
@@ -35,6 +49,7 @@ const greeting = () => {
 export default function Dashboard({
   onNavigate,
   onExportInventory,
+  onExportRows,
   recentActivity,
   recentSales,
   inventoryRows,
@@ -47,6 +62,10 @@ export default function Dashboard({
 }: DashboardProps) {
   const [months, setMonths] = useState<3 | 6 | 12>(6);
   const [metric, setMetric] = useState<"revenue" | "deals">("revenue");
+  const [useDrillSeries, setUseDrillSeries] = useState(false);
+  const [timeSlice, setTimeSlice] = useState<TimeSlice>({});
+  const [productSlice, setProductSlice] = useState<ProductSlice>({});
+  const [inventorySlice, setInventorySlice] = useState<InventorySlice>({});
 
   const analytics = useMemo(
     () =>
@@ -56,9 +75,47 @@ export default function Dashboard({
         testDriveRequests,
         vehicles,
         months,
+        timeSlice,
+        productSlice,
+        inventorySlice,
+        useDrillSeries,
       }),
-    [recentSales, inventoryRows, testDriveRequests, vehicles, months],
+    [
+      recentSales,
+      inventoryRows,
+      testDriveRequests,
+      vehicles,
+      months,
+      timeSlice,
+      productSlice,
+      inventorySlice,
+      useDrillSeries,
+    ],
   );
+
+  const hasTimeSlice =
+    timeSlice.year != null ||
+    timeSlice.quarter != null ||
+    timeSlice.month != null;
+  const hasProductSlice = Boolean(
+    productSlice.category || productSlice.model || productSlice.vehicle,
+  );
+  const hasInventorySlice = Boolean(
+    inventorySlice.status || inventorySlice.model,
+  );
+  const hasActiveSlice = hasTimeSlice || hasProductSlice || hasInventorySlice;
+
+  function rollUpActive() {
+    if (hasTimeSlice) setTimeSlice(rollUpTimeSlice);
+    else if (hasProductSlice) setProductSlice(rollUpProductSlice);
+    else if (hasInventorySlice) setInventorySlice(rollUpInventorySlice);
+  }
+
+  function resetSlices() {
+    setTimeSlice({});
+    setProductSlice({});
+    setInventorySlice({});
+  }
 
   return (
     <div className="dashboard-content">
@@ -183,6 +240,40 @@ export default function Dashboard({
         </div>
       </section>
 
+      <BiBreadcrumbs
+        groups={[
+          {
+            title: "Time",
+            steps: timeCrumbs(timeSlice, (next) => {
+              setUseDrillSeries(true);
+              setTimeSlice(next);
+            }),
+          },
+          {
+            title: "Product",
+            steps: productCrumbs(productSlice, setProductSlice),
+          },
+          {
+            title: "Inventory",
+            steps: inventoryCrumbs(inventorySlice, setInventorySlice),
+          },
+        ]}
+        hasActiveSlice={hasActiveSlice}
+        onRollUp={rollUpActive}
+        onReset={resetSlices}
+        onExport={
+          onExportRows
+            ? () =>
+                onExportRows(
+                  "sales",
+                  analytics.filteredSales,
+                  "sales-slice.csv",
+                )
+            : undefined
+        }
+        exportLabel="Export slice"
+      />
+
       <section
         className="dashboard-main-grid"
         aria-label="Sales and inventory analytics"
@@ -193,6 +284,17 @@ export default function Dashboard({
           onMonthsChange={setMonths}
           metric={metric}
           onMetricChange={setMetric}
+          useDrillSeries={useDrillSeries}
+          onToggleDrillSeries={(enabled) => {
+            setUseDrillSeries(enabled);
+            if (!enabled) setTimeSlice({});
+          }}
+          timeSlice={timeSlice}
+          onDrillTime={(next) => {
+            setUseDrillSeries(true);
+            setTimeSlice(next);
+          }}
+          onRollUpTime={() => setTimeSlice(rollUpTimeSlice)}
         />
 
         <div className="bezel-shell">
@@ -200,15 +302,32 @@ export default function Dashboard({
             <div className="admin-panel-heading">
               <div>
                 <h2>Inventory health</h2>
-                <p>Available vs reserved allocation</p>
+                <p>
+                  {inventorySlice.model
+                    ? `Filtered to ${inventorySlice.model}`
+                    : inventorySlice.status
+                      ? `Status: ${inventorySlice.status}`
+                      : "Click a model to drill down"}
+                </p>
               </div>
-              <button
-                className="text-link"
-                type="button"
-                onClick={() => onNavigate("units")}
-              >
-                Manage ↗
-              </button>
+              <div className="panel-heading-actions">
+                {hasInventorySlice && (
+                  <button
+                    className="text-link"
+                    type="button"
+                    onClick={() => setInventorySlice(rollUpInventorySlice)}
+                  >
+                    ↑ Roll up
+                  </button>
+                )}
+                <button
+                  className="text-link"
+                  type="button"
+                  onClick={() => onNavigate("units")}
+                >
+                  Manage ↗
+                </button>
+              </div>
             </div>
 
             <div className="inventory-total">
@@ -270,7 +389,19 @@ export default function Dashboard({
               </div>
             </div>
 
-            <ModelStockList models={analytics.inventory.models} />
+            <ModelStockList
+              models={analytics.inventory.models}
+              onSelectModel={(model) => {
+                const match = analytics.inventory.models.find(
+                  (item) => item.model === model,
+                );
+                setInventorySlice((cur) =>
+                  cur.model === model
+                    ? {}
+                    : { status: cur.status ?? match?.status, model },
+                );
+              }}
+            />
           </article>
         </div>
       </section>
@@ -286,6 +417,10 @@ export default function Dashboard({
         />
         <TopModelsCard
           topModels={analytics.topModels}
+          breakdown={analytics.productBreakdown}
+          productSlice={productSlice}
+          onDrillProduct={setProductSlice}
+          onRollUpProduct={() => setProductSlice(rollUpProductSlice)}
           onAction={() => onNavigate("vehicles")}
           actionLabel="Catalog ↗"
         />
@@ -370,7 +505,7 @@ export default function Dashboard({
                   </tr>
                 </thead>
                 <tbody>
-                  {recentSales.slice(0, 4).map((sale) => (
+                  {analytics.filteredSales.slice(0, 4).map((sale) => (
                     <tr key={sale.id}>
                       <td>{sale.customer || "—"}</td>
                       <td>{sale.vehicle || "—"}</td>
@@ -384,10 +519,10 @@ export default function Dashboard({
                       </td>
                     </tr>
                   ))}
-                  {recentSales.length === 0 && (
+                  {analytics.filteredSales.length === 0 && (
                     <tr>
                       <td className="dashboard-empty" colSpan={4}>
-                        No sales recorded yet.
+                        No matching sales recorded.
                       </td>
                     </tr>
                   )}

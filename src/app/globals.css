@@ -4592,3 +4592,113 @@ select {
     transition: none;
   }
 }
+
+/* Roll-up / Drill-down BI Bar & Interactive Rows */
+.app-shell .bi-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 13px 18px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.app-shell .bi-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.app-shell .bi-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.app-shell .bi-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+.app-shell .bi-crumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.app-shell .bi-crumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-shell .bi-sep {
+  color: var(--subtle);
+}
+.app-shell .bi-crumb-btn {
+  border: 0;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.app-shell .bi-crumb-btn:hover {
+  color: var(--text);
+}
+.app-shell .bi-crumb-current {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(207 27 40 / 10%);
+  color: #cf1b28;
+  font-size: 11px;
+  font-weight: 650;
+}
+.app-shell .bi-actions,
+.app-shell .panel-heading-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.app-shell .bi-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+.app-shell button.is-drillable {
+  width: 100%;
+  border: 0;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 200ms var(--motion-ease);
+}
+.app-shell button.is-drillable:hover,
+.app-shell button.is-drillable:focus-visible {
+  background: var(--surface-soft);
+}
+.app-shell .drill-cue {
+  color: #cf1b28;
+  font-weight: 700;
+}
+.app-shell .sales-chart-columns[data-dense="true"] .sales-month-label {
+  font-size: 9px;
+}
+.app-shell .sales-chart-columns[data-dense="true"] {
+  gap: 2px;
+}
+:root[data-theme="dark"] .app-shell .bi-crumb-current {
+  background: rgb(235 87 98 / 18%);
+  color: #f3a4aa;
+}
+:root[data-theme="dark"] .app-shell .drill-cue {
+  color: #f3a4aa;
+}

@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildDashboardAnalytics,
+  buildInventoryBreakdown,
+  buildProductBreakdown,
   buildSalesSeries,
+  buildTimeDrillSeries,
+  filterInventoryBySlice,
+  filterSalesBySlice,
+  rollUpInventorySlice,
+  rollUpProductSlice,
+  rollUpTimeSlice,
   summaryValue,
 } from "../src/lib/analytics/sales-series.ts";
 
@@ -84,4 +92,101 @@ test("summaryValue computes counts and revenue metrics by PageKey", () => {
   ];
   assert.equal(summaryValue("sales", baseConfig, "Total revenue", sales, (n) => `PHP ${n}`), "PHP 1200");
   assert.equal(summaryValue("sales", baseConfig, "Pending transactions", sales), "1");
+});
+
+test("OLAP roll-up and drill-down cover time, product, and inventory hierarchies", () => {
+  const now = new Date(2026, 11, 8);
+  const vehicles = [
+    { id: "v1", vehicle: "RAV4 Hybrid XSE", type: "SUV", status: "Available" },
+    { id: "v2", vehicle: "Camry XLE", type: "Sedan", status: "Reserved" },
+  ];
+  const sales = [
+    { id: "s1", vehicle: "RAV4 Hybrid XSE", dateIso: "2026-12-07", status: "Completed", amount: "2,000" },
+    { id: "s2", vehicle: "RAV4 LE", dateIso: "2026-10-15", status: "Completed", amount: "1,000" },
+    { id: "s3", vehicle: "Camry XLE", dateIso: "2025-12-07", status: "Completed", amount: "500" },
+    { id: "s4", vehicle: "RAV4 Hybrid XSE", dateIso: "2026-12-02", status: "Cancelled", amount: "999" },
+  ];
+
+  // Year -> Quarter -> Month -> Day
+  const years = buildTimeDrillSeries(sales, {}, now);
+  assert.deepEqual(years.map((y) => y.month), ["2025", "2026"]);
+  assert.equal(years[1].currentRevenue, 3000);
+  assert.equal(years[1].previousRevenue, 500);
+
+  const quarters = buildTimeDrillSeries(sales, { year: 2026 }, now);
+  assert.equal(quarters.length, 4);
+  assert.equal(quarters[3].month, "Q4");
+  assert.equal(quarters[3].currentRevenue, 3000);
+
+  const months = buildTimeDrillSeries(sales, { year: 2026, quarter: 4 }, now);
+  assert.deepEqual(months.map((m) => m.month), ["Oct", "Nov", "Dec"]);
+  assert.equal(months[0].currentRevenue, 1000);
+  assert.equal(months[2].currentRevenue, 2000);
+  assert.equal(months[2].previousRevenue, 500);
+
+  const days = buildTimeDrillSeries(sales, { year: 2026, quarter: 4, month: 11 }, now);
+  assert.equal(days.length, 31);
+  assert.equal(days[6].currentRevenue, 2000);
+  assert.equal(days[6].nextSlice, null);
+  assert.deepEqual(rollUpTimeSlice({ year: 2026, quarter: 4, month: 11 }), { year: 2026, quarter: 4 });
+  assert.deepEqual(rollUpTimeSlice({ year: 2026, quarter: 4 }), { year: 2026 });
+  assert.deepEqual(rollUpTimeSlice({ year: 2026 }), {});
+
+  // Body type -> Model -> Trim
+  const categories = buildProductBreakdown(sales, vehicles, {});
+  assert.equal(categories[0].label, "SUV");
+  assert.equal(categories[0].revenue, 3000);
+  const models = buildProductBreakdown(sales, vehicles, { category: "SUV" });
+  assert.equal(models[0].label, "RAV4");
+  const trims = buildProductBreakdown(sales, vehicles, { category: "SUV", model: "RAV4" });
+  assert.deepEqual(trims.map((t) => t.label), ["RAV4 Hybrid XSE", "RAV4 LE"]);
+  assert.deepEqual(rollUpProductSlice({ category: "SUV", model: "RAV4", vehicle: "RAV4 LE" }), {
+    category: "SUV",
+    model: "RAV4",
+  });
+
+  // Inventory Status -> Model + slice filtering
+  const units = [
+    { id: "u1", model: "RAV4", available: "8", reserved: "2", status: "In stock" },
+    { id: "u2", model: "Tacoma", available: "1", reserved: "3", status: "Low stock" },
+  ];
+  const invStatus = buildInventoryBreakdown(units, {});
+  assert.equal(invStatus[0].label, "In stock");
+  const invModels = buildInventoryBreakdown(units, { status: "Low stock" });
+  assert.equal(invModels[0].label, "Tacoma");
+  assert.deepEqual(rollUpInventorySlice({ status: "Low stock", model: "Tacoma" }), {
+    status: "Low stock",
+  });
+
+  const scopedSales = filterSalesBySlice(sales, vehicles, { year: 2026, quarter: 4, month: 11 }, { category: "SUV" }, now);
+  assert.equal(scopedSales.length, 2);
+  const scopedInv = filterInventoryBySlice(units, vehicles, { status: "In stock", model: "RAV4" });
+  assert.equal(scopedInv.inventoryRows.length, 1);
+  assert.equal(scopedInv.vehicles.length, 1);
+
+  const drilled = buildDashboardAnalytics({
+    sales,
+    inventoryRows: units,
+    testDriveRequests: [],
+    vehicles,
+    months: 6,
+    timeSlice: { year: 2026, quarter: 4 },
+    productSlice: { category: "SUV" },
+    useDrillSeries: true,
+    now,
+  });
+  assert.equal(drilled.completedRevenue, 3000);
+  assert.equal(drilled.series[2].previousRevenue, 0);
+
+  const yearDrilled = buildDashboardAnalytics({
+    sales,
+    inventoryRows: units,
+    testDriveRequests: [],
+    vehicles,
+    months: 6,
+    timeSlice: { year: 2026, quarter: 4 },
+    useDrillSeries: true,
+    now,
+  });
+  assert.equal(yearDrilled.series[2].previousRevenue, 500);
 });

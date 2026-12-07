@@ -3,6 +3,11 @@ import type { DataRow, PageConfig, PageKey } from "../../types/dealership";
 // shortcut: mirrors parseAmount in format.ts so node --experimental-strip-types --test can import this file directly without extensionless relative imports; unify when Node and tsconfig share .ts extensions.
 const amountOf = (value = "") => Number(value.replace(/[^\d.-]/g, "")) || 0;
 
+export type TimeLevel = "year" | "quarter" | "month" | "day";
+export type TimeSlice = { year?: number; quarter?: number; month?: number };
+export type ProductSlice = { category?: string; model?: string; vehicle?: string };
+export type InventorySlice = { status?: string; model?: string };
+
 export type SeriesPoint = {
   month: string;
   current: number;
@@ -10,6 +15,27 @@ export type SeriesPoint = {
   previousRevenue: number;
   currentDeals: number;
   previousDeals: number;
+  nextSlice?: TimeSlice | null;
+};
+
+export type ProductBreakdownRow = {
+  key: string;
+  label: string;
+  deals: number;
+  revenue: number;
+  sharePct: number;
+  nextSlice: ProductSlice | null;
+};
+
+export type InventoryBreakdownRow = {
+  key: string;
+  label: string;
+  modelsCount: number;
+  available: number;
+  reserved: number;
+  total: number;
+  utilizationPct: number;
+  nextSlice: InventorySlice | null;
 };
 
 export type PipelineBucket = {
@@ -54,6 +80,9 @@ export type DashboardAnalytics = {
   series: SeriesPoint[];
   pipeline: PipelineBucket[];
   topModels: ModelRevenue[];
+  filteredSales: DataRow[];
+  productBreakdown: ProductBreakdownRow[];
+  inventoryBreakdown: InventoryBreakdownRow[];
   inventory: {
     totalUnits: number;
     availableUnits: number;
@@ -91,7 +120,7 @@ const pctDelta = (current: number, previous: number) =>
   previous > 0 ? Math.round(((current - previous) / previous) * 1000) / 10 : null;
 
 // Completed-sale revenue & deal counts per calendar month for the last `months`
-// months next to the prior `months` window. `current`/`previous` stay 0-100 scaled.
+// months next to the prior `months` window. `current` stays 0-100 scaled.
 export function buildSalesSeries(
   sales: DataRow[],
   months: number,
@@ -127,6 +156,11 @@ export function buildSalesSeries(
       previousRevenue: prev.revenue,
       currentDeals: cur.deals,
       previousDeals: prev.deals,
+      nextSlice: {
+        year: cur.d.getFullYear(),
+        quarter: Math.floor(cur.d.getMonth() / 3) + 1,
+        month: cur.d.getMonth(),
+      },
     };
   });
   const max = Math.max(
@@ -139,12 +173,383 @@ export function buildSalesSeries(
   }));
 }
 
+export function levelForTimeSlice(slice: TimeSlice): TimeLevel {
+  if (slice.year != null && slice.month != null) return "day";
+  if (slice.year != null && slice.quarter != null) return "month";
+  if (slice.year != null) return "quarter";
+  return "year";
+}
+
+export function rollUpTimeSlice(slice: TimeSlice): TimeSlice {
+  if (slice.month != null && slice.year != null) {
+    return { year: slice.year, quarter: Math.floor(slice.month / 3) + 1 };
+  }
+  if (slice.quarter != null && slice.year != null) return { year: slice.year };
+  return {};
+}
+
+export function rollUpProductSlice(slice: ProductSlice): ProductSlice {
+  if (slice.vehicle) return { category: slice.category, model: slice.model };
+  if (slice.model) return { category: slice.category };
+  return {};
+}
+
+export function rollUpInventorySlice(slice: InventorySlice): InventorySlice {
+  if (slice.model) return { status: slice.status };
+  return {};
+}
+
+function buildVehicleLookup(vehicles: DataRow[]) {
+  const byName = new Map<string, string>();
+  const byModel = new Map<string, string>();
+  for (const v of vehicles) {
+    const name = (v.vehicle || v.model || "").trim();
+    const category = (v.type || "Other").trim() || "Other";
+    if (!name) continue;
+    byName.set(name.toLowerCase(), category);
+    const modelLine = name.split(/\s+/)[0]?.toLowerCase();
+    if (modelLine && !byModel.has(modelLine)) byModel.set(modelLine, category);
+  }
+  return { byName, byModel };
+}
+
+function saleProductInfo(
+  sale: DataRow,
+  lookup: ReturnType<typeof buildVehicleLookup>,
+) {
+  const vehicle = (sale.vehicle || "").trim() || "Other";
+  const model = vehicle.split(/\s+/)[0] || "Other";
+  const category =
+    lookup.byName.get(vehicle.toLowerCase()) ??
+    lookup.byModel.get(model.toLowerCase()) ??
+    "Other";
+  return { category, model, vehicle };
+}
+
+export function matchesTimeSlice(
+  d: Date | null,
+  slice: TimeSlice,
+): boolean {
+  if (slice.year == null && slice.quarter == null && slice.month == null) {
+    return true;
+  }
+  if (!d || isNaN(+d)) return false;
+  if (slice.year != null && d.getFullYear() !== slice.year) return false;
+  if (
+    slice.quarter != null &&
+    Math.floor(d.getMonth() / 3) + 1 !== slice.quarter
+  ) {
+    return false;
+  }
+  if (slice.month != null && d.getMonth() !== slice.month) return false;
+  return true;
+}
+
+export function filterSalesBySlice(
+  sales: DataRow[],
+  vehicles: DataRow[],
+  timeSlice: TimeSlice = {},
+  productSlice: ProductSlice = {},
+  now = new Date(),
+): DataRow[] {
+  const hasTime =
+    timeSlice.year != null ||
+    timeSlice.quarter != null ||
+    timeSlice.month != null;
+  const hasProduct = Boolean(
+    productSlice.category || productSlice.model || productSlice.vehicle,
+  );
+  if (!hasTime && !hasProduct) return sales;
+  const lookup = buildVehicleLookup(vehicles);
+  return sales.filter((sale) => {
+    if (hasTime) {
+      const d = toDate(sale.dateIso || sale.date || "", now);
+      if (!matchesTimeSlice(isNaN(+d) ? null : d, timeSlice)) return false;
+    }
+    if (hasProduct) {
+      const info = saleProductInfo(sale, lookup);
+      if (productSlice.category && info.category !== productSlice.category) {
+        return false;
+      }
+      if (productSlice.model && info.model !== productSlice.model) return false;
+      if (productSlice.vehicle && info.vehicle !== productSlice.vehicle) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+export function filterInventoryBySlice(
+  inventoryRows: DataRow[],
+  vehicles: DataRow[],
+  slice: InventorySlice = {},
+): { inventoryRows: DataRow[]; vehicles: DataRow[] } {
+  if (!slice.status && !slice.model) return { inventoryRows, vehicles };
+  const filteredRows = inventoryRows.filter((row) => {
+    const status = (row.status || "In stock").trim();
+    if (slice.status && status.toLowerCase() !== slice.status.toLowerCase()) {
+      return false;
+    }
+    if (slice.model && (row.model || "").trim() !== slice.model) return false;
+    return true;
+  });
+  if (!slice.model) return { inventoryRows: filteredRows, vehicles };
+  const needle = slice.model.toLowerCase();
+  return {
+    inventoryRows: filteredRows,
+    vehicles: vehicles.filter((v) =>
+      (v.vehicle || v.model || "").toLowerCase().includes(needle),
+    ),
+  };
+}
+
+// Roll-up / Drill-down series across Year -> Quarter -> Month -> Day.
+export function buildTimeDrillSeries(
+  sales: DataRow[],
+  slice: TimeSlice = {},
+  now = new Date(),
+): SeriesPoint[] {
+  const level = levelForTimeSlice(slice);
+  const completed = sales
+    .filter((s) => s.status === "Completed")
+    .map((s) => ({
+      d: toDate(s.dateIso || s.date || "", now),
+      amount: amountOf(s.amount),
+    }))
+    .filter((s) => !isNaN(+s.d));
+
+  const sumWhere = (pred: (d: Date) => boolean) => {
+    let revenue = 0;
+    let deals = 0;
+    for (const item of completed) {
+      if (pred(item.d)) {
+        revenue += item.amount;
+        deals += 1;
+      }
+    }
+    return { revenue, deals };
+  };
+
+  let raw: Omit<SeriesPoint, "current">[] = [];
+  if (level === "year") {
+    const years = Array.from(
+      new Set([
+        now.getFullYear(),
+        ...completed.map((item) => item.d.getFullYear()),
+      ]),
+    ).sort((a, b) => a - b);
+    raw = years.map((y) => {
+      const cur = sumWhere((d) => d.getFullYear() === y);
+      const prev = sumWhere((d) => d.getFullYear() === y - 1);
+      return {
+        month: String(y),
+        currentRevenue: cur.revenue,
+        previousRevenue: prev.revenue,
+        currentDeals: cur.deals,
+        previousDeals: prev.deals,
+        nextSlice: { year: y },
+      };
+    });
+  } else if (level === "quarter" && slice.year != null) {
+    const y = slice.year;
+    raw = [1, 2, 3, 4].map((q) => {
+      const cur = sumWhere(
+        (d) => d.getFullYear() === y && Math.floor(d.getMonth() / 3) + 1 === q,
+      );
+      const prev = sumWhere(
+        (d) =>
+          d.getFullYear() === y - 1 && Math.floor(d.getMonth() / 3) + 1 === q,
+      );
+      return {
+        month: `Q${q}`,
+        currentRevenue: cur.revenue,
+        previousRevenue: prev.revenue,
+        currentDeals: cur.deals,
+        previousDeals: prev.deals,
+        nextSlice: { year: y, quarter: q },
+      };
+    });
+  } else if (level === "month" && slice.year != null && slice.quarter != null) {
+    const y = slice.year;
+    const start = (slice.quarter - 1) * 3;
+    raw = [0, 1, 2].map((offset) => {
+      const m = start + offset;
+      const cur = sumWhere((d) => d.getFullYear() === y && d.getMonth() === m);
+      const prev = sumWhere(
+        (d) => d.getFullYear() === y - 1 && d.getMonth() === m,
+      );
+      return {
+        month: new Date(y, m, 1).toLocaleDateString("en-US", {
+          month: "short",
+        }),
+        currentRevenue: cur.revenue,
+        previousRevenue: prev.revenue,
+        currentDeals: cur.deals,
+        previousDeals: prev.deals,
+        nextSlice: { year: y, quarter: slice.quarter, month: m },
+      };
+    });
+  } else if (slice.year != null && slice.month != null) {
+    const y = slice.year;
+    const m = slice.month;
+    const days = new Date(y, m + 1, 0).getDate();
+    const prevRef = new Date(y, m - 1, 1);
+    const py = prevRef.getFullYear();
+    const pm = prevRef.getMonth();
+    raw = Array.from({ length: days }, (_, idx) => {
+      const dayNum = idx + 1;
+      const cur = sumWhere(
+        (d) =>
+          d.getFullYear() === y && d.getMonth() === m && d.getDate() === dayNum,
+      );
+      const prev = sumWhere(
+        (d) =>
+          d.getFullYear() === py &&
+          d.getMonth() === pm &&
+          d.getDate() === dayNum,
+      );
+      return {
+        month: String(dayNum),
+        currentRevenue: cur.revenue,
+        previousRevenue: prev.revenue,
+        currentDeals: cur.deals,
+        previousDeals: prev.deals,
+        nextSlice: null,
+      };
+    });
+  }
+
+  const max = Math.max(
+    1,
+    ...raw.flatMap((p) => [p.currentRevenue, p.previousRevenue]),
+  );
+  return raw.map((p) => ({
+    ...p,
+    current: Math.round((p.currentRevenue / max) * 100),
+  }));
+}
+
+export function buildProductBreakdown(
+  sales: DataRow[],
+  vehicles: DataRow[],
+  slice: ProductSlice = {},
+): ProductBreakdownRow[] {
+  const lookup = buildVehicleLookup(vehicles);
+  const groups = new Map<
+    string,
+    { deals: number; revenue: number; nextSlice: ProductSlice | null }
+  >();
+
+  for (const sale of sales) {
+    if (sale.status === "Cancelled") continue;
+    const info = saleProductInfo(sale, lookup);
+    if (slice.category && info.category !== slice.category) continue;
+    if (slice.model && info.model !== slice.model) continue;
+    if (slice.vehicle && info.vehicle !== slice.vehicle) continue;
+
+    let label = info.category;
+    let nextSlice: ProductSlice | null = { category: info.category };
+    if (slice.category && !slice.model) {
+      label = info.model;
+      nextSlice = { category: slice.category, model: info.model };
+    } else if (slice.category && slice.model) {
+      label = info.vehicle;
+      nextSlice = slice.vehicle
+        ? null
+        : { category: slice.category, model: slice.model, vehicle: info.vehicle };
+    }
+
+    const prev = groups.get(label) ?? { deals: 0, revenue: 0, nextSlice };
+    prev.deals += 1;
+    prev.revenue += amountOf(sale.amount);
+    groups.set(label, prev);
+  }
+
+  const totalRevenue = Math.max(
+    1,
+    Array.from(groups.values()).reduce((sum, item) => sum + item.revenue, 0),
+  );
+  return Array.from(groups.entries())
+    .map(([label, item]) => ({
+      key: label,
+      label,
+      deals: item.deals,
+      revenue: item.revenue,
+      sharePct: Math.round((item.revenue / totalRevenue) * 100),
+      nextSlice: item.nextSlice,
+    }))
+    .sort((a, b) => b.revenue - a.revenue || b.deals - a.deals);
+}
+
+export function buildInventoryBreakdown(
+  inventoryRows: DataRow[],
+  slice: InventorySlice = {},
+): InventoryBreakdownRow[] {
+  const groups = new Map<
+    string,
+    {
+      modelsCount: number;
+      available: number;
+      reserved: number;
+      nextSlice: InventorySlice | null;
+    }
+  >();
+
+  for (const row of inventoryRows) {
+    const status = (row.status || "In stock").trim();
+    const model = (row.model || "Model").trim();
+    if (slice.status && status.toLowerCase() !== slice.status.toLowerCase()) {
+      continue;
+    }
+    if (slice.model && model !== slice.model) continue;
+
+    const label = slice.status ? model : status;
+    const nextSlice: InventorySlice | null = !slice.status
+      ? { status }
+      : slice.model
+        ? null
+        : { status: slice.status, model };
+
+    const entry = groups.get(label) ?? {
+      modelsCount: 0,
+      available: 0,
+      reserved: 0,
+      nextSlice,
+    };
+    entry.modelsCount += 1;
+    entry.available += amountOf(row.available);
+    entry.reserved += amountOf(row.reserved);
+    groups.set(label, entry);
+  }
+
+  return Array.from(groups.entries())
+    .map(([label, item]) => {
+      const total = item.available + item.reserved;
+      return {
+        key: label,
+        label,
+        modelsCount: item.modelsCount,
+        available: item.available,
+        reserved: item.reserved,
+        total,
+        utilizationPct: total ? Math.round((item.reserved / total) * 100) : 0,
+        nextSlice: item.nextSlice,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+
 export function buildDashboardAnalytics({
   sales,
   inventoryRows,
   testDriveRequests,
   vehicles = [],
   months,
+  timeSlice = {},
+  productSlice = {},
+  inventorySlice = {},
+  useDrillSeries = false,
   now = new Date(),
 }: {
   sales: DataRow[];
@@ -152,9 +557,34 @@ export function buildDashboardAnalytics({
   testDriveRequests: DataRow[];
   vehicles?: DataRow[];
   months: number;
+  timeSlice?: TimeSlice;
+  productSlice?: ProductSlice;
+  inventorySlice?: InventorySlice;
+  useDrillSeries?: boolean;
   now?: Date;
 }): DashboardAnalytics {
-  const series = buildSalesSeries(sales, months, now);
+  const productScopedSales = filterSalesBySlice(
+    sales,
+    vehicles,
+    {},
+    productSlice,
+    now,
+  );
+  const scopedSales = filterSalesBySlice(
+    productScopedSales,
+    vehicles,
+    timeSlice,
+    {},
+    now,
+  );
+  const scopedInventory = filterInventoryBySlice(
+    inventoryRows,
+    vehicles,
+    inventorySlice,
+  );
+  const series = useDrillSeries
+    ? buildTimeDrillSeries(productScopedSales, timeSlice, now)
+    : buildSalesSeries(productScopedSales, months, now);
   const periodRevenue = series.reduce((sum, p) => sum + p.currentRevenue, 0);
   const previousPeriodRevenue = series.reduce(
     (sum, p) => sum + p.previousRevenue,
@@ -173,7 +603,7 @@ export function buildDashboardAnalytics({
   const statusMap = new Map<string, { count: number; revenue: number }>();
   const modelMap = new Map<string, { deals: number; revenue: number }>();
 
-  for (const sale of sales) {
+  for (const sale of scopedSales) {
     const status = sale.status || "Pending";
     const amount = amountOf(sale.amount);
     const entry = statusMap.get(status) ?? { count: 0, revenue: 0 };
@@ -198,7 +628,7 @@ export function buildDashboardAnalytics({
     }
   }
 
-  const totalSalesCount = sales.length;
+  const totalSalesCount = scopedSales.length;
   const conversionPct = totalSalesCount
     ? Math.round((completedCount / totalSalesCount) * 100)
     : 0;
@@ -242,7 +672,8 @@ export function buildDashboardAnalytics({
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 5);
 
-  const models: InventoryModelHealth[] = inventoryRows.map((row) => {
+  const models: InventoryModelHealth[] = scopedInventory.inventoryRows.map(
+    (row) => {
     const available = amountOf(row.available);
     const reserved = amountOf(row.reserved);
     return {
@@ -278,10 +709,10 @@ export function buildDashboardAnalytics({
     (r) => r.status === "Reschedule",
   ).length;
 
-  const availableVehicles = vehicles.filter(
+  const availableVehicles = scopedInventory.vehicles.filter(
     (v) => v.status === "Available",
   ).length;
-  const inServiceVehicles = vehicles.filter(
+  const inServiceVehicles = scopedInventory.vehicles.filter(
     (v) => v.status === "In service",
   ).length;
 
@@ -302,6 +733,9 @@ export function buildDashboardAnalytics({
     series,
     pipeline,
     topModels,
+    filteredSales: scopedSales,
+    productBreakdown: buildProductBreakdown(scopedSales, vehicles, productSlice),
+    inventoryBreakdown: buildInventoryBreakdown(inventoryRows, inventorySlice),
     inventory: {
       totalUnits,
       availableUnits,
@@ -318,7 +752,7 @@ export function buildDashboardAnalytics({
       reschedule: rescheduleDrives,
     },
     catalog: {
-      total: vehicles.length,
+      total: scopedInventory.vehicles.length,
       available: availableVehicles,
       inService: inServiceVehicles,
     },

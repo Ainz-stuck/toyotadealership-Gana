@@ -1,19 +1,35 @@
 import { useMemo, useState } from "react";
 import {
   DealPipelineCard,
+  InventoryHierarchyCard,
   ModelStockList,
   TopModelsCard,
 } from "@/components/dashboard/AnalyticsPanels";
+import BiBreadcrumbs, {
+  inventoryCrumbs,
+  productCrumbs,
+  timeCrumbs,
+} from "@/components/dashboard/BiBreadcrumbs";
 import SalesPerformanceChart, {
   formatDeltaLabel,
 } from "@/components/dashboard/SalesPerformanceChart";
-import { buildDashboardAnalytics } from "@/lib/analytics/sales-series";
+import {
+  buildDashboardAnalytics,
+  filterInventoryBySlice,
+  rollUpInventorySlice,
+  rollUpProductSlice,
+  rollUpTimeSlice,
+  type InventorySlice,
+  type ProductSlice,
+  type TimeSlice,
+} from "@/lib/analytics/sales-series";
 import { formatMoney } from "@/lib/config/format";
 import { statusClass } from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
 
 export default function Reports({
   onNavigate,
+  onExportRows,
   salesRows,
   customerCount,
   vehicleCount,
@@ -21,6 +37,7 @@ export default function Reports({
   vehicles = [],
 }: {
   onNavigate: (page: PageKey) => void;
+  onExportRows?: (page: PageKey, rows: DataRow[], filename?: string) => void;
   salesRows: DataRow[];
   customerCount: number;
   vehicleCount: number;
@@ -30,6 +47,10 @@ export default function Reports({
   const [reportType, setReportType] = useState<"sales" | "inventory">("sales");
   const [months, setMonths] = useState<3 | 6 | 12>(6);
   const [metric, setMetric] = useState<"revenue" | "deals">("revenue");
+  const [useDrillSeries, setUseDrillSeries] = useState(false);
+  const [timeSlice, setTimeSlice] = useState<TimeSlice>({});
+  const [productSlice, setProductSlice] = useState<ProductSlice>({});
+  const [inventorySlice, setInventorySlice] = useState<InventorySlice>({});
 
   const analytics = useMemo(
     () =>
@@ -39,15 +60,42 @@ export default function Reports({
         testDriveRequests: [],
         vehicles,
         months,
+        timeSlice,
+        productSlice,
+        inventorySlice,
+        useDrillSeries,
       }),
-    [salesRows, inventoryRows, vehicles, months],
+    [
+      salesRows,
+      inventoryRows,
+      vehicles,
+      months,
+      timeSlice,
+      productSlice,
+      inventorySlice,
+      useDrillSeries,
+    ],
+  );
+
+  const scopedInventory = useMemo(
+    () => filterInventoryBySlice(inventoryRows, vehicles, inventorySlice),
+    [inventoryRows, vehicles, inventorySlice],
   );
 
   const catalogStatuses = ["Available", "Reserved", "In service", "Sold"].map(
     (status) => ({
       status,
-      count: vehicles.filter((v) => v.status === status).length,
+      count: scopedInventory.vehicles.filter((v) => v.status === status).length,
     }),
+  );
+
+  const hasSalesSlice =
+    timeSlice.year != null ||
+    timeSlice.quarter != null ||
+    timeSlice.month != null ||
+    Boolean(productSlice.category || productSlice.model || productSlice.vehicle);
+  const hasInventorySlice = Boolean(
+    inventorySlice.status || inventorySlice.model,
   );
 
   return (
@@ -93,8 +141,16 @@ export default function Reports({
                   <button
                     key={windowMonths}
                     type="button"
-                    className={months === windowMonths ? "is-active" : ""}
-                    onClick={() => setMonths(windowMonths)}
+                    className={
+                      !useDrillSeries && months === windowMonths
+                        ? "is-active"
+                        : ""
+                    }
+                    onClick={() => {
+                      setUseDrillSeries(false);
+                      setTimeSlice({});
+                      setMonths(windowMonths);
+                    }}
                   >
                     Last {windowMonths}M
                   </button>
@@ -122,6 +178,48 @@ export default function Reports({
 
       {reportType === "sales" ? (
         <>
+          <BiBreadcrumbs
+            groups={[
+              {
+                title: "Time",
+                steps: timeCrumbs(timeSlice, (next) => {
+                  setUseDrillSeries(true);
+                  setTimeSlice(next);
+                }),
+              },
+              {
+                title: "Product",
+                steps: productCrumbs(productSlice, setProductSlice),
+              },
+            ]}
+            hasActiveSlice={hasSalesSlice}
+            onRollUp={() => {
+              if (
+                timeSlice.year != null ||
+                timeSlice.quarter != null ||
+                timeSlice.month != null
+              ) {
+                setTimeSlice(rollUpTimeSlice);
+              } else {
+                setProductSlice(rollUpProductSlice);
+              }
+            }}
+            onReset={() => {
+              setTimeSlice({});
+              setProductSlice({});
+            }}
+            onExport={
+              onExportRows
+                ? () =>
+                    onExportRows(
+                      "sales",
+                      analytics.filteredSales,
+                      "sales-report-slice.csv",
+                    )
+                : undefined
+            }
+            exportLabel="Export slice"
+          />
           <section
             className="report-summary-grid"
             aria-label="Sales report summary"
@@ -181,10 +279,25 @@ export default function Reports({
               onMonthsChange={setMonths}
               metric={metric}
               onMetricChange={setMetric}
+              useDrillSeries={useDrillSeries}
+              onToggleDrillSeries={(enabled) => {
+                setUseDrillSeries(enabled);
+                if (!enabled) setTimeSlice({});
+              }}
+              timeSlice={timeSlice}
+              onDrillTime={(next) => {
+                setUseDrillSeries(true);
+                setTimeSlice(next);
+              }}
+              onRollUpTime={() => setTimeSlice(rollUpTimeSlice)}
             />
 
             <TopModelsCard
               topModels={analytics.topModels}
+              breakdown={analytics.productBreakdown}
+              productSlice={productSlice}
+              onDrillProduct={setProductSlice}
+              onRollUpProduct={() => setProductSlice(rollUpProductSlice)}
               title="Sales by model"
               subtitle="Revenue share across non-cancelled deals"
               className="report-models"
@@ -196,7 +309,10 @@ export default function Reports({
               <div className="admin-panel-heading">
                 <div>
                   <h2>Sales data</h2>
-                  <p>Recent transaction records</p>
+                  <p>
+                    {analytics.filteredSales.length} matching{" "}
+                    {analytics.filteredSales.length === 1 ? "record" : "records"}
+                  </p>
                 </div>
                 <button
                   className="text-link"
@@ -219,7 +335,7 @@ export default function Reports({
                     </tr>
                   </thead>
                   <tbody>
-                    {salesRows.slice(0, 5).map((sale) => (
+                    {analytics.filteredSales.slice(0, 8).map((sale) => (
                       <tr key={sale.id}>
                         <td>{sale.reference || "—"}</td>
                         <td>{sale.customer || "—"}</td>
@@ -235,10 +351,10 @@ export default function Reports({
                         <td className="tabular-cell">{sale.amount || "—"}</td>
                       </tr>
                     ))}
-                    {salesRows.length === 0 && (
+                    {analytics.filteredSales.length === 0 && (
                       <tr>
                         <td className="dashboard-empty" colSpan={6}>
-                          No sales data is available.
+                          No matching sales data is available.
                         </td>
                       </tr>
                     )}
@@ -264,7 +380,7 @@ export default function Reports({
                 </div>
                 <div className="report-summary-row">
                   <span>Transactions</span>
-                  <strong>{salesRows.length}</strong>
+                  <strong>{analytics.filteredSales.length}</strong>
                 </div>
                 <div className="report-summary-row">
                   <span>Average completed sale</span>
@@ -284,6 +400,28 @@ export default function Reports({
         </>
       ) : (
         <>
+          <BiBreadcrumbs
+            groups={[
+              {
+                title: "Inventory",
+                steps: inventoryCrumbs(inventorySlice, setInventorySlice),
+              },
+            ]}
+            hasActiveSlice={hasInventorySlice}
+            onRollUp={() => setInventorySlice(rollUpInventorySlice)}
+            onReset={() => setInventorySlice({})}
+            onExport={
+              onExportRows
+                ? () =>
+                    onExportRows(
+                      "units",
+                      scopedInventory.inventoryRows,
+                      "inventory-report-slice.csv",
+                    )
+                : undefined
+            }
+            exportLabel="Export slice"
+          />
           <section
             className="report-summary-grid"
             aria-label="Inventory report summary"
@@ -328,20 +466,41 @@ export default function Reports({
           </section>
 
           <section className="report-main-grid">
+            <InventoryHierarchyCard
+              rows={analytics.inventoryBreakdown}
+              slice={inventorySlice}
+              onDrill={setInventorySlice}
+              onRollUp={() => setInventorySlice(rollUpInventorySlice)}
+            />
+
             <div className="bezel-shell">
               <article className="bezel-core admin-panel">
                 <div className="admin-panel-heading">
                   <div>
                     <h2>Model stock allocation</h2>
-                    <p>Available vs reserved units by model</p>
+                    <p>Click a model to focus · available vs reserved units</p>
                   </div>
                 </div>
                 <div style={{ marginTop: 18 }}>
-                  <ModelStockList models={analytics.inventory.models} />
+                  <ModelStockList
+                    models={analytics.inventory.models}
+                    onSelectModel={(model) => {
+                      const match = analytics.inventory.models.find(
+                        (item) => item.model === model,
+                      );
+                      setInventorySlice((cur) =>
+                        cur.model === model
+                          ? {}
+                          : { status: cur.status ?? match?.status, model },
+                      );
+                    }}
+                  />
                 </div>
               </article>
             </div>
+          </section>
 
+          <section className="report-main-grid">
             <div className="bezel-shell">
               <article className="bezel-core admin-panel">
                 <div className="admin-panel-heading">
@@ -367,66 +526,73 @@ export default function Reports({
                 </div>
               </article>
             </div>
-          </section>
 
-          <div className="bezel-shell">
-            <section className="bezel-core admin-panel report-data-panel">
-              <div className="admin-panel-heading">
-                <div>
-                  <h2>Units inventory</h2>
-                  <p>Stock levels across dealership models</p>
+            <div className="bezel-shell">
+              <section className="bezel-core admin-panel report-data-panel">
+                <div className="admin-panel-heading">
+                  <div>
+                    <h2>Units inventory</h2>
+                    <p>
+                      {scopedInventory.inventoryRows.length} matching stock{" "}
+                      {scopedInventory.inventoryRows.length === 1
+                        ? "line"
+                        : "lines"}
+                    </p>
+                  </div>
+                  <button
+                    className="text-link"
+                    type="button"
+                    onClick={() => onNavigate("units")}
+                  >
+                    Open inventory ↗
+                  </button>
                 </div>
-                <button
-                  className="text-link"
-                  type="button"
-                  onClick={() => onNavigate("units")}
-                >
-                  Open inventory ↗
-                </button>
-              </div>
-              <div className="dashboard-table-wrap">
-                <table className="dashboard-table">
-                  <thead>
-                    <tr>
-                      <th>Model</th>
-                      <th>Year</th>
-                      <th>Available</th>
-                      <th>Reserved</th>
-                      <th>Status</th>
-                      <th>Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {inventoryRows.map((row) => (
-                      <tr key={row.id}>
-                        <td>{row.model || "—"}</td>
-                        <td>{row.year || "—"}</td>
-                        <td className="tabular-cell">
-                          {row.available || "0"}
-                        </td>
-                        <td className="tabular-cell">{row.reserved || "0"}</td>
-                        <td>
-                          <span
-                            className={`status-badge ${statusClass(row.status ?? "")}`}
-                          >
-                            {row.status || "In stock"}
-                          </span>
-                        </td>
-                        <td>{row.updated || "—"}</td>
-                      </tr>
-                    ))}
-                    {inventoryRows.length === 0 && (
+                <div className="dashboard-table-wrap">
+                  <table className="dashboard-table">
+                    <thead>
                       <tr>
-                        <td className="dashboard-empty" colSpan={6}>
-                          No inventory records are available.
-                        </td>
+                        <th>Model</th>
+                        <th>Year</th>
+                        <th>Available</th>
+                        <th>Reserved</th>
+                        <th>Status</th>
+                        <th>Updated</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
+                    </thead>
+                    <tbody>
+                      {scopedInventory.inventoryRows.map((row) => (
+                        <tr key={row.id}>
+                          <td>{row.model || "—"}</td>
+                          <td>{row.year || "—"}</td>
+                          <td className="tabular-cell">
+                            {row.available || "0"}
+                          </td>
+                          <td className="tabular-cell">
+                            {row.reserved || "0"}
+                          </td>
+                          <td>
+                            <span
+                              className={`status-badge ${statusClass(row.status ?? "")}`}
+                            >
+                              {row.status || "In stock"}
+                            </span>
+                          </td>
+                          <td>{row.updated || "—"}</td>
+                        </tr>
+                      ))}
+                      {scopedInventory.inventoryRows.length === 0 && (
+                        <tr>
+                          <td className="dashboard-empty" colSpan={6}>
+                            No matching inventory records are available.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
         </>
       )}
     </div>

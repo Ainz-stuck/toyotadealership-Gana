@@ -233,25 +233,27 @@ export default function AdminApp() {
     setNotice(message);
   }
 
-  function exportRows() {
-    if (!config) return;
+  function exportPageRows(
+    pageKey: PageKey,
+    sourceRows: DataRow[],
+    filename?: string,
+  ) {
+    const targetConfig = pageConfig[pageKey];
+    if (!targetConfig) return;
     downloadCsv(
-      config.columns,
-      visibleRows,
-      `${activePage}.csv`,
+      targetConfig.columns,
+      sourceRows,
+      filename ?? `${pageKey}.csv`,
       "Your CSV export is ready.",
     );
   }
 
+  function exportRows() {
+    exportPageRows(activePage, visibleRows);
+  }
+
   function exportInventory() {
-    const inventoryConfig = pageConfig.vehicles;
-    if (!inventoryConfig) return;
-    downloadCsv(
-      inventoryConfig.columns,
-      rows.vehicles ?? [],
-      "vehicles.csv",
-      "Your vehicle export is ready.",
-    );
+    exportPageRows("vehicles", rows.vehicles ?? [], "vehicles.csv");
   }
 
   const isReadOnlyActivity = live && activePage === "activity";
@@ -489,6 +491,7 @@ export default function AdminApp() {
             <Dashboard
               onNavigate={navigate}
               onExportInventory={exportInventory}
+              onExportRows={exportPageRows}
               userName={userName}
               vehicleCount={rows.vehicles?.length ?? 0}
               customerCount={rows.customers?.length ?? 0}
@@ -526,6 +529,7 @@ export default function AdminApp() {
               {activePage === "reports" ? (
                 <Reports
                   onNavigate={navigate}
+                  onExportRows={exportPageRows}
                   salesRows={rows.sales ?? []}
                   customerCount={rows.customers?.length ?? 0}
                   vehicleCount={rows.vehicles?.length ?? 0}
