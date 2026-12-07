@@ -23,6 +23,7 @@ import {
   demoMode,
   isInquiriesTableMissing,
   live,
+  refreshRows,
   restoreStaff,
   saveRow,
   signOutStaff,
@@ -181,10 +182,22 @@ export default function AdminApp() {
     setStatusFilter("All statuses");
     setTablePage(1);
     setSidebarOpen(false);
-    if (live && page === "inquiries-services" && isInquiriesTableMissing()) {
-      setNotice(
-        "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services.",
-      );
+    if (live && page === "inquiries-services") {
+      void refreshRows(["inquiries-services"])
+        .then(() => {
+          if (isInquiriesTableMissing()) {
+            setNotice(
+              "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services.",
+            );
+          }
+        })
+        .catch((error) => {
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : "Could not load inquiries and services.",
+          );
+        });
     }
   }
 
