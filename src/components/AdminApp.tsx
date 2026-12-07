@@ -182,10 +182,10 @@ export default function AdminApp() {
     setStatusFilter("All statuses");
     setTablePage(1);
     setSidebarOpen(false);
-    if (live && page === "inquiries-services") {
-      void refreshRows(["inquiries-services"])
+    if (live && (page === "inquiries-services" || page === "test-drives")) {
+      void refreshRows([page])
         .then(() => {
-          if (isInquiriesTableMissing()) {
+          if (page === "inquiries-services" && isInquiriesTableMissing()) {
             setNotice(
               "Run 20261207_inquiries_services.sql in the Supabase SQL Editor to enable Inquiries & services.",
             );
@@ -195,7 +195,7 @@ export default function AdminApp() {
           setNotice(
             error instanceof Error
               ? error.message
-              : "Could not load inquiries and services.",
+              : "Could not load records.",
           );
         });
     }
