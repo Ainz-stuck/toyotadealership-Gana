@@ -104,6 +104,15 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       status: "On order",
       updated: "Nov 24, 2025",
     },
+    {
+      id: "u6",
+      model: "Highlander",
+      year: "2026",
+      available: "2",
+      reserved: "0",
+      status: "In stock",
+      updated: "Today",
+    },
   ],
   customers: [
     {

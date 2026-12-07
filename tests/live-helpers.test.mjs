@@ -4,6 +4,7 @@ import {
   buildLiveMaps,
   cat,
   contactPatch,
+  defaultStockNumber,
   friendlyDbError,
   isMissingTableError,
   mutateLiveRow,
@@ -314,4 +315,20 @@ test("mutateLiveRow, removeLiveRow, and verifyStaffSignIn enforce guards and cle
     /doesn't have staff access/,
   );
   assert.equal(signedOut, true);
+});
+
+test("defaultStockNumber generates sequential codes and skips collisions", () => {
+  assert.equal(defaultStockNumber(2026), "TY-2601");
+  assert.equal(defaultStockNumber(2026, ["ty-2601", "TY-2602"]), "TY-2603");
+  assert.equal(defaultStockNumber(2025, ["TY-2601"]), "TY-2501");
+
+  const vehicleFields = [
+    { key: "vehicle", label: "Vehicle model", placeholder: "" },
+    { key: "stock", label: "Stock number", placeholder: "", required: false },
+    { key: "price", label: "Listed price", placeholder: "" },
+  ];
+  assert.equal(
+    validateFields(vehicleFields, { vehicle: "GR86", stock: "", price: "2150000" }),
+    "",
+  );
 });

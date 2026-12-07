@@ -13,6 +13,25 @@ export type Mapper = {
 export const str = (v: unknown) => (v == null ? "" : String(v));
 export const optStr = (v: unknown) => (typeof v === "string" ? v : null);
 
+/** Returns the next unused TY-<YY><seq> stock number, skipping existing ones case-insensitively. */
+export function defaultStockNumber(
+  year?: number,
+  existingStocks: readonly (string | null | undefined)[] = [],
+) {
+  const validYear =
+    typeof year === "number" && Number.isFinite(year) && year >= 1990
+      ? Math.trunc(year)
+      : new Date().getFullYear();
+  const prefix = `TY-${String(validYear).slice(-2)}`;
+  const taken = new Set(
+    existingStocks.map((s) => (s ?? "").trim().toLowerCase()).filter(Boolean),
+  );
+  for (let seq = 1; ; seq += 1) {
+    const candidate = `${prefix}${String(seq).padStart(2, "0")}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
 export function statusClass(status: string) {
   const value = status.toLowerCase();
   if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {

@@ -81,7 +81,12 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         min: 1990,
         max: MAX_MODEL_YEAR,
       },
-      { key: "stock", label: "Stock number", placeholder: "e.g. TY-2408" },
+      {
+        key: "stock",
+        label: "Stock number",
+        placeholder: "Auto-generated if blank (e.g. TY-2601)",
+        required: false,
+      },
       { key: "type", label: "Body type", placeholder: "SUV, sedan, truck..." },
       { key: "price", label: "Listed price", placeholder: "e.g. 38,450" },
     ],
