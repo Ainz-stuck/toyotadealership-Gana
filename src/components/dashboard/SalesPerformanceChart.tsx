@@ -74,6 +74,13 @@ export default function SalesPerformanceChart({
     timeSlice.quarter != null ||
     timeSlice.month != null;
   const columnCount = Math.max(1, analytics.series.length);
+  const edgeSpan = columnCount > 12 ? 3 : 1;
+
+  function drillTo(next: TimeSlice | null | undefined) {
+    if (!next || !onDrillTime) return;
+    onDrillTime(next);
+    setHoveredIndex(null);
+  }
 
   return (
     <div className="bezel-shell">
@@ -245,21 +252,14 @@ export default function SalesPerformanceChart({
                   onMouseLeave={() => setHoveredIndex(null)}
                   onFocus={() => setHoveredIndex(index)}
                   onBlur={() => setHoveredIndex(null)}
-                  onClick={() => {
-                    if (point.nextSlice && onDrillTime) {
-                      onDrillTime(point.nextSlice);
-                      setHoveredIndex(null);
-                    }
-                  }}
+                  onClick={() => drillTo(point.nextSlice)}
                   onKeyDown={(event) => {
                     if (
                       (event.key === "Enter" || event.key === " ") &&
-                      point.nextSlice &&
-                      onDrillTime
+                      canDrill
                     ) {
                       event.preventDefault();
-                      onDrillTime(point.nextSlice);
-                      setHoveredIndex(null);
+                      drillTo(point.nextSlice);
                     }
                   }}
                   aria-label={`${point.month}: current ${formatMoney(point.currentRevenue)} (${point.currentDeals} deals), prior ${formatMoney(point.previousRevenue)} (${point.previousDeals} deals)${canDrill ? ". Click to drill down." : ""}`}
@@ -267,9 +267,9 @@ export default function SalesPerformanceChart({
                   {isFocused && (
                     <div
                       className={`chart-tooltip ${
-                        index === 0
+                        index < edgeSpan
                           ? "align-left"
-                          : index === analytics.series.length - 1
+                          : index >= columnCount - edgeSpan
                             ? "align-right"
                             : ""
                       }`}

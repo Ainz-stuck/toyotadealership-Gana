@@ -18,6 +18,7 @@ import {
   rollUpInventorySlice,
   rollUpProductSlice,
   rollUpTimeSlice,
+  toggleInventoryModel,
   type InventorySlice,
   type ProductSlice,
   type TimeSlice,
@@ -391,16 +392,11 @@ export default function Dashboard({
 
             <ModelStockList
               models={analytics.inventory.models}
-              onSelectModel={(model) => {
-                const match = analytics.inventory.models.find(
-                  (item) => item.model === model,
-                );
+              onSelectModel={(model) =>
                 setInventorySlice((cur) =>
-                  cur.model === model
-                    ? {}
-                    : { status: cur.status ?? match?.status, model },
-                );
-              }}
+                  toggleInventoryModel(cur, model, analytics.inventory.models),
+                )
+              }
             />
           </article>
         </div>

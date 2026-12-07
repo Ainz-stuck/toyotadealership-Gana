@@ -12,6 +12,7 @@ import {
   rollUpProductSlice,
   rollUpTimeSlice,
   summaryValue,
+  toggleInventoryModel,
 } from "../src/lib/analytics/sales-series.ts";
 
 test("buildSalesSeries computes current and prior period revenue and deal counts", () => {
@@ -99,6 +100,7 @@ test("OLAP roll-up and drill-down cover time, product, and inventory hierarchies
   const vehicles = [
     { id: "v1", vehicle: "RAV4 Hybrid XSE", type: "SUV", status: "Available" },
     { id: "v2", vehicle: "Camry XLE", type: "Sedan", status: "Reserved" },
+    { id: "v3", vehicle: "Tacoma TRD Sport", type: "Pickup", status: "Available" },
   ];
   const sales = [
     { id: "s1", vehicle: "RAV4 Hybrid XSE", dateIso: "2026-12-07", status: "Completed", amount: "2,000" },
@@ -158,11 +160,34 @@ test("OLAP roll-up and drill-down cover time, product, and inventory hierarchies
     status: "Low stock",
   });
 
+  const scopedStatusInv = filterInventoryBySlice(units, vehicles, { status: "Low stock" });
+  assert.equal(scopedStatusInv.inventoryRows.length, 1);
+  assert.deepEqual(scopedStatusInv.vehicles.map((v) => v.vehicle), ["Tacoma TRD Sport"]);
+  assert.deepEqual(
+    toggleInventoryModel({ status: "Low stock", model: "Tacoma" }, "Tacoma", [
+      { id: "u2", model: "Tacoma", year: "2026", available: 1, reserved: 3, total: 4, status: "Low stock" },
+    ]),
+    { status: "Low stock" },
+  );
+
   const scopedSales = filterSalesBySlice(sales, vehicles, { year: 2026, quarter: 4, month: 11 }, { category: "SUV" }, now);
   assert.equal(scopedSales.length, 2);
   const scopedInv = filterInventoryBySlice(units, vehicles, { status: "In stock", model: "RAV4" });
   assert.equal(scopedInv.inventoryRows.length, 1);
   assert.equal(scopedInv.vehicles.length, 1);
+
+  const rootYearDrilled = buildDashboardAnalytics({
+    sales,
+    inventoryRows: units,
+    testDriveRequests: [],
+    vehicles,
+    months: 6,
+    timeSlice: {},
+    useDrillSeries: true,
+    now,
+  });
+  // Latest year (2026: 3000) vs prior year (2025: 500) = +500% without double-counting 2025
+  assert.equal(rootYearDrilled.revenueDeltaPct, 500);
 
   const drilled = buildDashboardAnalytics({
     sales,

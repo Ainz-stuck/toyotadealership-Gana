@@ -4555,6 +4555,14 @@ select {
     padding-bottom: 6px;
   }
 
+  .app-shell .sales-chart-columns[data-dense="true"] .sales-chart-month {
+    padding-inline: 0;
+  }
+
+  .app-shell .sales-chart-columns[data-dense="true"] .sales-chart-month:nth-child(even) .sales-month-label {
+    opacity: 0;
+  }
+
   .app-shell .model-revenue-row {
     grid-template-columns: minmax(90px, 118px) minmax(0, 1fr) auto;
   }

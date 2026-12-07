@@ -199,6 +199,16 @@ export function rollUpInventorySlice(slice: InventorySlice): InventorySlice {
   return {};
 }
 
+export function toggleInventoryModel(
+  current: InventorySlice,
+  model: string,
+  models: InventoryModelHealth[],
+): InventorySlice {
+  if (current.model === model) return rollUpInventorySlice(current);
+  const match = models.find((item) => item.model === model);
+  return { status: current.status ?? match?.status, model };
+}
+
 function buildVehicleLookup(vehicles: DataRow[]) {
   const byName = new Map<string, string>();
   const byModel = new Map<string, string>();
@@ -294,7 +304,18 @@ export function filterInventoryBySlice(
     if (slice.model && (row.model || "").trim() !== slice.model) return false;
     return true;
   });
-  if (!slice.model) return { inventoryRows: filteredRows, vehicles };
+  if (!slice.model) {
+    const modelNeedles = filteredRows
+      .map((row) => (row.model || "").trim().toLowerCase())
+      .filter(Boolean);
+    return {
+      inventoryRows: filteredRows,
+      vehicles: vehicles.filter((v) => {
+        const name = (v.vehicle || v.model || "").toLowerCase();
+        return modelNeedles.some((needle) => name.includes(needle));
+      }),
+    };
+  }
   const needle = slice.model.toLowerCase();
   return {
     inventoryRows: filteredRows,
@@ -716,6 +737,15 @@ export function buildDashboardAnalytics({
     (v) => v.status === "In service",
   ).length;
 
+  const isYearRoot = useDrillSeries && levelForTimeSlice(timeSlice) === "year";
+  const latestYear = isYearRoot ? series.at(-1) : undefined;
+  const revenueDeltaPct = latestYear
+    ? pctDelta(latestYear.currentRevenue, latestYear.previousRevenue)
+    : pctDelta(periodRevenue, previousPeriodRevenue);
+  const dealsDeltaPct = latestYear
+    ? pctDelta(latestYear.currentDeals, latestYear.previousDeals)
+    : pctDelta(periodDeals, previousPeriodDeals);
+
   return {
     completedRevenue,
     pipelineRevenue,
@@ -724,8 +754,8 @@ export function buildDashboardAnalytics({
     pipelineCount,
     totalSalesCount,
     conversionPct,
-    revenueDeltaPct: pctDelta(periodRevenue, previousPeriodRevenue),
-    dealsDeltaPct: pctDelta(periodDeals, previousPeriodDeals),
+    revenueDeltaPct,
+    dealsDeltaPct,
     periodRevenue,
     previousPeriodRevenue,
     periodDeals,

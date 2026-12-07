@@ -19,6 +19,7 @@ import {
   rollUpInventorySlice,
   rollUpProductSlice,
   rollUpTimeSlice,
+  toggleInventoryModel,
   type InventorySlice,
   type ProductSlice,
   type TimeSlice,
@@ -128,36 +129,6 @@ export default function Reports({
               </button>
             </div>
           </div>
-
-          {reportType === "sales" && (
-            <div className="report-control-group">
-              <span>Reporting period</span>
-              <div
-                className="segmented-control"
-                role="group"
-                aria-label="Reporting period"
-              >
-                {([3, 6, 12] as const).map((windowMonths) => (
-                  <button
-                    key={windowMonths}
-                    type="button"
-                    className={
-                      !useDrillSeries && months === windowMonths
-                        ? "is-active"
-                        : ""
-                    }
-                    onClick={() => {
-                      setUseDrillSeries(false);
-                      setTimeSlice({});
-                      setMonths(windowMonths);
-                    }}
-                  >
-                    Last {windowMonths}M
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <button
             className="button button-primary cta-pill"
@@ -391,7 +362,11 @@ export default function Reports({
                   <strong>{analytics.completedCount}</strong>
                 </div>
                 <div className="report-summary-row">
-                  <span>Last {months}M closed revenue</span>
+                  <span>
+                    {useDrillSeries
+                      ? "Period closed revenue"
+                      : `Last ${months}M closed revenue`}
+                  </span>
                   <strong>{formatMoney(analytics.periodRevenue)}</strong>
                 </div>
               </article>
@@ -484,16 +459,15 @@ export default function Reports({
                 <div style={{ marginTop: 18 }}>
                   <ModelStockList
                     models={analytics.inventory.models}
-                    onSelectModel={(model) => {
-                      const match = analytics.inventory.models.find(
-                        (item) => item.model === model,
-                      );
+                    onSelectModel={(model) =>
                       setInventorySlice((cur) =>
-                        cur.model === model
-                          ? {}
-                          : { status: cur.status ?? match?.status, model },
-                      );
-                    }}
+                        toggleInventoryModel(
+                          cur,
+                          model,
+                          analytics.inventory.models,
+                        ),
+                      )
+                    }
                   />
                 </div>
               </article>
