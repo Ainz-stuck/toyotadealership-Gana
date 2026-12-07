@@ -159,7 +159,9 @@ export async function saveRow(page: PageKey, row: DataRow, isNew: boolean) {
         String(item.id) === row.id ? saved : item,
       );
   applyPageMutation(page);
-  if (page === "vehicles" && isNew) void refreshRows(["units"]);
+  if (page === "vehicles" && isNew) {
+    void refreshRows(["units"]).catch(console.error);
+  }
 }
 
 export async function deleteRow(page: PageKey, id: string) {

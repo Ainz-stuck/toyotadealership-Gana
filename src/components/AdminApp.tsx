@@ -28,7 +28,11 @@ import {
   saveRow,
   signOutStaff,
 } from "@/lib/supabase/client";
-import { defaultStockNumber, toIso } from "@/lib/supabase/live-helpers";
+import {
+  defaultStockNumber,
+  demoUnitForVehicle,
+  toIso,
+} from "@/lib/supabase/live-helpers";
 import type { Column, DataRow, PageKey } from "@/types/dealership";
 
 const THEME_KEY = "toyota-admin-theme";
@@ -303,7 +307,7 @@ export default function AdminApp() {
     const trimmed = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, value.trim()]),
     );
-    if (!editingRow && activePage === "vehicles" && !trimmed.stock) {
+    if (!live && !editingRow && activePage === "vehicles" && !trimmed.stock) {
       trimmed.stock = defaultStockNumber(
         Number(trimmed.year) || new Date().getFullYear(),
         (rows.vehicles ?? []).map((item) => item.stock),
@@ -388,29 +392,9 @@ export default function AdminApp() {
               )
             : [updated, ...(current[activePage] ?? [])],
         };
-        const modelName = formatted.vehicle ?? "";
-        if (
-          !editingRow &&
-          activePage === "vehicles" &&
-          modelName &&
-          !(current.units ?? []).some(
-            (u) => (u.model ?? "").trim().toLowerCase() === modelName.toLowerCase(),
-          )
-        ) {
-          const isAvail = status === "Available";
-          const isRes = status === "Reserved";
-          next.units = [
-            {
-              id: `units-${Date.now()}`,
-              model: modelName,
-              year: formatted.year || String(new Date().getFullYear()),
-              available: isAvail ? "1" : "0",
-              reserved: isRes ? "1" : "0",
-              status: isAvail ? "Low stock" : "On order",
-              updated: "Today",
-            },
-            ...(current.units ?? []),
-          ];
+        if (!editingRow && activePage === "vehicles") {
+          const syncedUnit = demoUnitForVehicle(current.units ?? [], updated);
+          if (syncedUnit) next.units = [syncedUnit, ...(current.units ?? [])];
         }
         if (activePage !== "activity")
           next.activity = [activityEntry, ...(current.activity ?? [])];

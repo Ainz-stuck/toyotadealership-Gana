@@ -5,6 +5,7 @@ import {
   cat,
   contactPatch,
   defaultStockNumber,
+  demoUnitForVehicle,
   friendlyDbError,
   isMissingTableError,
   mutateLiveRow,
@@ -330,5 +331,22 @@ test("defaultStockNumber generates sequential codes and skips collisions", () =>
   assert.equal(
     validateFields(vehicleFields, { vehicle: "GR86", stock: "", price: "2150000" }),
     "",
+  );
+
+  const maps = buildLiveMaps((n) => String(n ?? ""));
+  assert.equal(
+    maps.vehicles.to({ vehicle: "GR86", stock: " ", type: "Other", price: "2150000", status: "Available" }, true).stock_no,
+    null,
+  );
+
+  const synced = demoUnitForVehicle(
+    [{ id: "u1", model: "RAV4" }],
+    { vehicle: "GR86", year: "2026", status: "Available" },
+  );
+  assert.equal(synced?.model, "GR86");
+  assert.equal(synced?.status, "Low stock");
+  assert.equal(
+    demoUnitForVehicle([{ id: "u1", model: "RAV4" }], { vehicle: "rav4", status: "Available" }),
+    null,
   );
 });

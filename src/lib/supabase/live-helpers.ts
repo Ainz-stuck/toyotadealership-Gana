@@ -32,6 +32,33 @@ export function defaultStockNumber(
   }
 }
 
+/** Builds a missing demo Inventory unit row when a new vehicle model is added. */
+export function demoUnitForVehicle(
+  units: readonly DataRow[],
+  vehicle: Record<string, string | undefined>,
+): DataRow | null {
+  const modelName = (vehicle.vehicle ?? "").trim();
+  if (
+    !modelName ||
+    units.some(
+      (u) => (u.model ?? "").trim().toLowerCase() === modelName.toLowerCase(),
+    )
+  ) {
+    return null;
+  }
+  const isAvail = vehicle.status === "Available";
+  const isRes = vehicle.status === "Reserved";
+  return {
+    id: `units-${Date.now()}`,
+    model: modelName,
+    year: vehicle.year?.trim() || String(new Date().getFullYear()),
+    available: isAvail ? "1" : "0",
+    reserved: isRes ? "1" : "0",
+    status: isAvail ? "Low stock" : "On order",
+    updated: "Today",
+  };
+}
+
 export function statusClass(status: string) {
   const value = status.toLowerCase();
   if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {

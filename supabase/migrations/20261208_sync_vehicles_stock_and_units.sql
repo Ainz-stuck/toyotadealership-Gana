@@ -59,7 +59,7 @@ where not exists (
   where lower(btrim(coalesce(u.model, ''))) = lower(grouped.model)
 );
 
--- 3. Auto-assign stock_no on future inserts when blank
+-- 3. Auto-assign stock_no on future inserts and preserve/fill on blank updates
 create or replace function private.tg_assign_vehicle_stock_no()
 returns trigger
 language plpgsql
@@ -68,7 +68,11 @@ set search_path = ''
 as $$
 begin
   if coalesce(btrim(new.stock_no), '') = '' then
-    new.stock_no := private.next_vehicle_stock_no();
+    if tg_op = 'UPDATE' and coalesce(btrim(old.stock_no), '') <> '' then
+      new.stock_no := btrim(old.stock_no);
+    else
+      new.stock_no := private.next_vehicle_stock_no();
+    end if;
   else
     new.stock_no := btrim(new.stock_no);
   end if;
@@ -78,7 +82,7 @@ $$;
 
 drop trigger if exists assign_vehicle_stock_no on public.vehicles;
 create trigger assign_vehicle_stock_no
-  before insert on public.vehicles
+  before insert or update on public.vehicles
   for each row
   execute function private.tg_assign_vehicle_stock_no();
 
@@ -94,19 +98,22 @@ declare
   is_avail boolean := lower(coalesce(new.status, '')) = 'available';
   is_res boolean := lower(coalesce(new.status, '')) = 'reserved';
 begin
-  if clean_model <> '' and not exists (
-    select 1
-    from public.units u
-    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
-  ) then
-    insert into public.units (model, year, available, reserved, status)
-    values (
-      clean_model,
-      coalesce(new.year, extract(year from current_date)::int),
-      case when is_avail then 1 else 0 end,
-      case when is_res then 1 else 0 end,
-      case when is_avail then 'Low stock' else 'On order' end
-    );
+  if clean_model <> '' then
+    perform pg_advisory_xact_lock(hashtext(lower(clean_model)));
+    if not exists (
+      select 1
+      from public.units u
+      where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
+    ) then
+      insert into public.units (model, year, available, reserved, status)
+      values (
+        clean_model,
+        coalesce(new.year, extract(year from current_date)::int),
+        case when is_avail then 1 else 0 end,
+        case when is_res then 1 else 0 end,
+        case when is_avail then 'Low stock' else 'On order' end
+      );
+    end if;
   end if;
   return new;
 end;
@@ -118,13 +125,9 @@ create trigger sync_vehicle_to_units
   for each row
   execute function private.tg_sync_vehicle_to_units();
 
-revoke all on function private.next_vehicle_stock_no() from public, anon;
-revoke all on function private.tg_assign_vehicle_stock_no() from public, anon;
-revoke all on function private.tg_sync_vehicle_to_units() from public, anon;
-grant usage on schema private to authenticated;
-grant execute on function private.next_vehicle_stock_no() to authenticated;
-grant execute on function private.tg_assign_vehicle_stock_no() to authenticated;
-grant execute on function private.tg_sync_vehicle_to_units() to authenticated;
+revoke all on function private.next_vehicle_stock_no() from public, anon, authenticated;
+revoke all on function private.tg_assign_vehicle_stock_no() from public, anon, authenticated;
+revoke all on function private.tg_sync_vehicle_to_units() from public, anon, authenticated;
 
 -- Verification summary
 select
