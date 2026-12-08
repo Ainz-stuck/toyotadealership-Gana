@@ -307,11 +307,13 @@ export default function AdminApp() {
     const trimmed = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, value.trim()]),
     );
-    if (!live && !editingRow && activePage === "vehicles" && !trimmed.stock) {
-      trimmed.stock = defaultStockNumber(
-        Number(trimmed.year) || new Date().getFullYear(),
-        (rows.vehicles ?? []).map((item) => item.stock),
-      );
+    if (!live && activePage === "vehicles" && !trimmed.stock) {
+      trimmed.stock =
+        editingRow?.stock?.trim() ||
+        defaultStockNumber(
+          Number(trimmed.year) || new Date().getFullYear(),
+          (rows.vehicles ?? []).map((item) => item.stock),
+        );
     }
     if (live) {
       try {

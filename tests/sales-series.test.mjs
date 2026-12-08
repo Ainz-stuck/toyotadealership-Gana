@@ -240,4 +240,17 @@ test("summarizeChartSeries computes peak, totals, variance, and averages", () =>
   const empty = summarizeChartSeries([], "revenue");
   assert.equal(empty.peakLabel, null);
   assert.equal(empty.avgPerInterval, 0);
+
+  const multiYear = [
+    { month: "2025", current: 50, currentRevenue: 10000, previousRevenue: 0, currentDeals: 4, previousDeals: 0 },
+    { month: "2026", current: 100, currentRevenue: 15000, previousRevenue: 10000, currentDeals: 6, previousDeals: 4 },
+  ];
+  const rootRev = summarizeChartSeries(multiYear, "revenue", true);
+  assert.equal(rootRev.previousTotal, 10000);
+  assert.equal(rootRev.netDelta, 5000);
+  assert.equal(rootRev.avgPerInterval, 12500);
+
+  const rootDeals = summarizeChartSeries(multiYear, "deals", true);
+  assert.equal(rootDeals.previousTotal, 4);
+  assert.equal(rootDeals.netDelta, 2);
 });

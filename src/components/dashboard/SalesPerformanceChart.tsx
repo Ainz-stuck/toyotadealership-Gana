@@ -70,10 +70,11 @@ export default function SalesPerformanceChart({
   const activePoint =
     hoveredIndex !== null ? (analytics.series[hoveredIndex] ?? null) : null;
   const drillLevel = levelForTimeSlice(timeSlice);
+  const isYearRoot = useDrillSeries && drillLevel === "year";
   const intervalUnit = useDrillSeries ? drillLevel : "month";
   const summary = useMemo(
-    () => summarizeChartSeries(analytics.series, metric),
-    [analytics.series, metric],
+    () => summarizeChartSeries(analytics.series, metric, isYearRoot),
+    [analytics.series, metric, isYearRoot],
   );
   const formatMetric = (value: number) =>
     metric === "revenue"

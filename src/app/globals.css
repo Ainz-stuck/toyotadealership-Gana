@@ -3798,6 +3798,9 @@ select {
   margin: -6px -8px;
   scrollbar-gutter: stable;
 }
+.app-shell .vehicle-snapshot-list button.is-drillable {
+  width: calc(100% + 16px);
+}
 .app-shell .vehicle-snapshot-row {
   grid-template-columns: minmax(90px, 118px) minmax(0, 1fr) 44px;
 }

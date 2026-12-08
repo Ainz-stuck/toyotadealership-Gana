@@ -30,6 +30,7 @@ export type ChartSeriesSummary = {
 export function summarizeChartSeries(
   series: readonly SeriesPoint[],
   metric: "revenue" | "deals",
+  isYearRoot = false,
 ): ChartSeriesSummary {
   let peakLabel: string | null = null;
   let peakValue = 0;
@@ -48,12 +49,24 @@ export function summarizeChartSeries(
     }
   }
 
+  const latest = isYearRoot ? series.at(-1) : undefined;
+  const comparisonCurrent = latest
+    ? metric === "revenue"
+      ? latest.currentRevenue
+      : latest.currentDeals
+    : currentTotal;
+  const comparisonPrevious = latest
+    ? metric === "revenue"
+      ? latest.previousRevenue
+      : latest.previousDeals
+    : previousTotal;
+
   return {
     peakLabel,
     peakValue,
     currentTotal,
-    previousTotal,
-    netDelta: currentTotal - previousTotal,
+    previousTotal: comparisonPrevious,
+    netDelta: comparisonCurrent - comparisonPrevious,
     avgPerInterval: series.length
       ? metric === "revenue"
         ? Math.round(currentTotal / series.length)
