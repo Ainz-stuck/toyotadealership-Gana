@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { initialRows } from "../src/lib/data/demo-seed.ts";
 import {
   buildLiveMaps,
   cat,
@@ -363,4 +364,18 @@ test("defaultStockNumber generates sequential codes and skips collisions", () =>
   );
   assert.equal(updatedCustomers[0].purchases, "2 vehicles");
   assert.equal(updatedCustomers[1].purchases, "None");
+});
+
+test("demo seed includes all 35 Customer Portal vehicles and units with unique stocks", () => {
+  const vehicles = initialRows.vehicles ?? [];
+  const units = initialRows.units ?? [];
+  assert.equal(vehicles.length, 35);
+  assert.equal(units.length, 35);
+  assert.equal(vehicles.filter((v) => v.status === "Available").length, 8);
+  assert.equal(vehicles.filter((v) => v.status === "Reserved").length, 27);
+  assert.equal(new Set(vehicles.map((v) => v.stock).filter(Boolean)).size, 35);
+  assert.deepEqual(
+    units.map((u) => u.model),
+    vehicles.map((v) => v.vehicle),
+  );
 });
