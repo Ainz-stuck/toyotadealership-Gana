@@ -11,6 +11,7 @@ import {
   rollUpInventorySlice,
   rollUpProductSlice,
   rollUpTimeSlice,
+  summarizeChartSeries,
   summaryValue,
   toggleInventoryModel,
 } from "../src/lib/analytics/sales-series.ts";
@@ -214,4 +215,29 @@ test("OLAP roll-up and drill-down cover time, product, and inventory hierarchies
     now,
   });
   assert.equal(yearDrilled.series[2].previousRevenue, 500);
+});
+
+test("summarizeChartSeries computes peak, totals, variance, and averages", () => {
+  const series = [
+    { month: "Oct", current: 50, currentRevenue: 4000, previousRevenue: 3000, currentDeals: 2, previousDeals: 1 },
+    { month: "Nov", current: 100, currentRevenue: 8000, previousRevenue: 5000, currentDeals: 5, previousDeals: 3 },
+  ];
+
+  const rev = summarizeChartSeries(series, "revenue");
+  assert.equal(rev.peakLabel, "Nov");
+  assert.equal(rev.peakValue, 8000);
+  assert.equal(rev.currentTotal, 12000);
+  assert.equal(rev.previousTotal, 8000);
+  assert.equal(rev.netDelta, 4000);
+  assert.equal(rev.avgPerInterval, 6000);
+
+  const deals = summarizeChartSeries(series, "deals");
+  assert.equal(deals.peakLabel, "Nov");
+  assert.equal(deals.peakValue, 5);
+  assert.equal(deals.netDelta, 3);
+  assert.equal(deals.avgPerInterval, 3.5);
+
+  const empty = summarizeChartSeries([], "revenue");
+  assert.equal(empty.peakLabel, null);
+  assert.equal(empty.avgPerInterval, 0);
 });

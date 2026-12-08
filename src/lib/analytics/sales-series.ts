@@ -18,6 +18,50 @@ export type SeriesPoint = {
   nextSlice?: TimeSlice | null;
 };
 
+export type ChartSeriesSummary = {
+  peakLabel: string | null;
+  peakValue: number;
+  currentTotal: number;
+  previousTotal: number;
+  netDelta: number;
+  avgPerInterval: number;
+};
+
+export function summarizeChartSeries(
+  series: readonly SeriesPoint[],
+  metric: "revenue" | "deals",
+): ChartSeriesSummary {
+  let peakLabel: string | null = null;
+  let peakValue = 0;
+  let currentTotal = 0;
+  let previousTotal = 0;
+
+  for (const point of series) {
+    const cur = metric === "revenue" ? point.currentRevenue : point.currentDeals;
+    const prev =
+      metric === "revenue" ? point.previousRevenue : point.previousDeals;
+    currentTotal += cur;
+    previousTotal += prev;
+    if (cur > peakValue) {
+      peakValue = cur;
+      peakLabel = point.month;
+    }
+  }
+
+  return {
+    peakLabel,
+    peakValue,
+    currentTotal,
+    previousTotal,
+    netDelta: currentTotal - previousTotal,
+    avgPerInterval: series.length
+      ? metric === "revenue"
+        ? Math.round(currentTotal / series.length)
+        : Math.round((currentTotal / series.length) * 10) / 10
+      : 0,
+  };
+}
+
 export type ProductBreakdownRow = {
   key: string;
   label: string;

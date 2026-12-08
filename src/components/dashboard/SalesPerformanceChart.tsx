@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   levelForTimeSlice,
+  summarizeChartSeries,
   type DashboardAnalytics,
   type TimeSlice,
 } from "@/lib/analytics/sales-series";
@@ -69,6 +70,17 @@ export default function SalesPerformanceChart({
   const activePoint =
     hoveredIndex !== null ? (analytics.series[hoveredIndex] ?? null) : null;
   const drillLevel = levelForTimeSlice(timeSlice);
+  const intervalUnit = useDrillSeries ? drillLevel : "month";
+  const summary = useMemo(
+    () => summarizeChartSeries(analytics.series, metric),
+    [analytics.series, metric],
+  );
+  const formatMetric = (value: number) =>
+    metric === "revenue"
+      ? formatCompactMoney(value)
+      : `${value} ${value === 1 ? "deal" : "deals"}`;
+  const netPrefix =
+    summary.netDelta > 0 ? "+" : summary.netDelta < 0 ? "−" : "";
   const canRollUp =
     timeSlice.year != null ||
     timeSlice.quarter != null ||
@@ -312,6 +324,40 @@ export default function SalesPerformanceChart({
                 </div>
               );
             })}
+          </div>
+        </div>
+
+        <div className="sales-chart-footer" aria-label="Period summary">
+          <div className="sales-chart-stat">
+            <span>Peak {intervalUnit}</span>
+            <strong>
+              {summary.peakLabel
+                ? `${summary.peakLabel} · ${formatMetric(summary.peakValue)}`
+                : "No closed sales"}
+            </strong>
+          </div>
+          <div className="sales-chart-stat">
+            <span>Prior period</span>
+            <strong>{formatMetric(summary.previousTotal)}</strong>
+          </div>
+          <div className="sales-chart-stat">
+            <span>Net variance</span>
+            <strong
+              className={
+                summary.netDelta > 0
+                  ? "stat-positive"
+                  : summary.netDelta < 0
+                    ? "stat-negative"
+                    : ""
+              }
+            >
+              {netPrefix}
+              {formatMetric(Math.abs(summary.netDelta))}
+            </strong>
+          </div>
+          <div className="sales-chart-stat">
+            <span>Avg / {intervalUnit}</span>
+            <strong>{formatMetric(summary.avgPerInterval)}</strong>
           </div>
         </div>
       </article>
