@@ -6,7 +6,7 @@ const formatMoney = (value: number) =>
     style: "currency",
     currency: process.env.NEXT_PUBLIC_CURRENCY ?? "PHP",
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 
 const customerLineup: readonly [

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pageConfig } from "../src/lib/config/dealership-pages.ts";
 import { initialRows } from "../src/lib/data/demo-seed.ts";
 import {
   buildLiveMaps,
   cat,
   contactPatch,
   defaultStockNumber,
-  demoUnitForVehicle,
   friendlyDbError,
   isMissingTableError,
   mutateLiveRow,
@@ -15,6 +15,7 @@ import {
   removeLiveRow,
   statusClass,
   syncCustomerPurchases,
+  syncVehicleUnits,
   toIso,
   validateFields,
   verifyStaffSignIn,
@@ -325,32 +326,48 @@ test("defaultStockNumber generates sequential codes and skips collisions", () =>
   assert.equal(defaultStockNumber(2026, ["ty-2601", "TY-2602"]), "TY-2603");
   assert.equal(defaultStockNumber(2025, ["TY-2601"]), "TY-2501");
 
-  const vehicleFields = [
-    { key: "vehicle", label: "Vehicle model", placeholder: "" },
-    { key: "stock", label: "Stock number", placeholder: "", required: false },
-    { key: "price", label: "Listed price", placeholder: "" },
-  ];
+  const vehicleFields = pageConfig.vehicles?.fields ?? [];
+  assert.ok(vehicleFields.length > 0);
   assert.equal(
-    validateFields(vehicleFields, { vehicle: "GR86", stock: "", price: "2150000" }),
+    validateFields(vehicleFields, { vehicle: "GR86", stock: "", type: "SUV", price: "" }),
     "",
+  );
+  assert.match(
+    validateFields(vehicleFields, { vehicle: "GR86", type: "SUV", price: "-5" }),
+    /amount/,
   );
 
   const maps = buildLiveMaps((n) => String(n ?? ""));
-  assert.equal(
-    maps.vehicles.to({ vehicle: "GR86", stock: " ", type: "Other", price: "2150000", status: "Available" }, true).stock_no,
-    null,
+  const unpricedPayload = maps.vehicles.to(
+    { vehicle: "Land Cruiser FJ", year: "2027", stock: " ", type: "SUV", price: "", status: "Reserved" },
+    true,
   );
+  assert.equal(unpricedPayload.stock_no, null);
+  assert.equal(unpricedPayload.price, null);
 
-  const synced = demoUnitForVehicle(
-    [{ id: "u1", model: "RAV4" }],
-    { vehicle: "GR86", year: "2026", status: "Available" },
+  const added = syncVehicleUnits(
+    [{ id: "u1", model: "RAV4", year: "2026", available: "0", reserved: "1", status: "On order" }],
+    [
+      { id: "v1", vehicle: "RAV4", year: "2026", status: "Reserved" },
+      { id: "v2", vehicle: "GR86", year: "2026", status: "Available" },
+    ],
+    ["GR86"],
   );
-  assert.equal(synced?.model, "GR86");
-  assert.equal(synced?.status, "Low stock");
-  assert.equal(
-    demoUnitForVehicle([{ id: "u1", model: "RAV4" }], { vehicle: "rav4", status: "Available" }),
-    null,
+  assert.equal(added[0].model, "GR86");
+  assert.equal(added[0].status, "Low stock");
+
+  const edited = syncVehicleUnits(
+    added,
+    [
+      { id: "v1", vehicle: "RAV4", year: "2026", status: "Available" },
+      { id: "v3", vehicle: "RAV4", year: "2026", status: "Available" },
+    ],
+    ["rav4", "GR86"],
   );
+  assert.equal(edited.length, 1);
+  assert.equal(edited[0].model, "RAV4");
+  assert.equal(edited[0].available, "2");
+  assert.equal(edited[0].status, "In stock");
 
   const updatedCustomers = syncCustomerPurchases(
     [

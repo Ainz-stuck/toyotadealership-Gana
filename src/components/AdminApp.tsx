@@ -30,8 +30,8 @@ import {
 } from "@/lib/supabase/client";
 import {
   defaultStockNumber,
-  demoUnitForVehicle,
   syncCustomerPurchases,
+  syncVehicleUnits,
   toIso,
 } from "@/lib/supabase/live-helpers";
 import type { Column, DataRow, PageKey } from "@/types/dealership";
@@ -349,8 +349,10 @@ export default function AdminApp() {
       year: "numeric",
     });
     const formatted = { ...trimmed };
-    if (activePage === "vehicles" && formatted.price) {
-      formatted.price = formatMoney(parseAmount(formatted.price), 2);
+    if (activePage === "vehicles") {
+      formatted.price = formatted.price
+        ? formatMoney(parseAmount(formatted.price), 2)
+        : "—";
     }
     if (activePage === "sales" && formatted.amount) {
       formatted.amount = formatMoney(parseAmount(formatted.amount), 2);
@@ -401,9 +403,17 @@ export default function AdminApp() {
               )
             : [updated, ...(current[activePage] ?? [])],
         };
-        if (!editingRow && activePage === "vehicles") {
-          const syncedUnit = demoUnitForVehicle(current.units ?? [], updated);
-          if (syncedUnit) next.units = [syncedUnit, ...(current.units ?? [])];
+        if (
+          activePage === "vehicles" &&
+          (!editingRow ||
+            editingRow.vehicle !== updated.vehicle ||
+            editingRow.year !== updated.year ||
+            editingRow.status !== updated.status)
+        ) {
+          next.units = syncVehicleUnits(current.units ?? [], next.vehicles ?? [], [
+            editingRow?.vehicle,
+            updated.vehicle,
+          ]);
         }
         if (activePage === "sales" || activePage === "customers") {
           next.customers = syncCustomerPurchases(
@@ -453,6 +463,11 @@ export default function AdminApp() {
             (item) => item.id !== row.id,
           ),
         };
+        if (activePage === "vehicles") {
+          next.units = syncVehicleUnits(current.units ?? [], next.vehicles ?? [], [
+            row.vehicle,
+          ]);
+        }
         if (activePage === "sales") {
           next.customers = syncCustomerPurchases(
             current.customers ?? [],

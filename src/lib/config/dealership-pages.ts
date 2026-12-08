@@ -2,7 +2,7 @@ import type {
   NavigationIcon as NavigationIconName,
   PageConfig,
   PageKey,
-} from "@/types/dealership";
+} from "../../types/dealership";
 
 const MAX_MODEL_YEAR = new Date().getFullYear() + 1;
 
@@ -88,7 +88,12 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         required: false,
       },
       { key: "type", label: "Body type", placeholder: "SUV, sedan, truck..." },
-      { key: "price", label: "Listed price", placeholder: "e.g. 38,450" },
+      {
+        key: "price",
+        label: "Listed price",
+        placeholder: "Optional (blank = unannounced)",
+        required: false,
+      },
     ],
     statusKey: "status",
     dateKey: "updated",

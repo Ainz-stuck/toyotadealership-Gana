@@ -32,31 +32,58 @@ export function defaultStockNumber(
   }
 }
 
-/** Builds a missing demo Inventory unit row when a new vehicle model is added. */
-export function demoUnitForVehicle(
+/** Recomputes affected demo Inventory rows from vehicles when a vehicle is added, edited, or deleted. */
+export function syncVehicleUnits(
   units: readonly DataRow[],
-  vehicle: Record<string, string | undefined>,
-): DataRow | null {
-  const modelName = (vehicle.vehicle ?? "").trim();
-  if (
-    !modelName ||
-    units.some(
-      (u) => (u.model ?? "").trim().toLowerCase() === modelName.toLowerCase(),
-    )
-  ) {
-    return null;
+  vehicles: readonly DataRow[],
+  affectedModels: readonly (string | undefined)[],
+): DataRow[] {
+  const keys = Array.from(
+    new Set(
+      affectedModels
+        .map((m) => (m ?? "").trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
+  if (!keys.length) return [...units];
+  const nextUnits = [...units];
+  for (const key of keys) {
+    const matching = vehicles.filter(
+      (v) => (v.vehicle ?? "").trim().toLowerCase() === key,
+    );
+    const idx = nextUnits.findIndex(
+      (u) => (u.model ?? "").trim().toLowerCase() === key,
+    );
+    if (!matching.length) {
+      if (idx >= 0) nextUnits.splice(idx, 1);
+      continue;
+    }
+    const available = matching.filter((v) => v.status === "Available").length;
+    const reserved = matching.filter((v) => v.status === "Reserved").length;
+    const maxYear = Math.max(
+      ...matching
+        .map((v) => parseInt(v.year ?? "", 10))
+        .filter(Number.isFinite),
+    );
+    const existing = idx >= 0 ? nextUnits[idx] : undefined;
+    const row: DataRow = {
+      id: existing?.id ?? `units-${Date.now()}-${key}`,
+      model: (matching[0].vehicle ?? "").trim() || existing?.model?.trim() || "",
+      year: String(
+        Number.isFinite(maxYear)
+          ? maxYear
+          : parseInt(existing?.year ?? "", 10) || new Date().getFullYear(),
+      ),
+      available: String(available),
+      reserved: String(reserved),
+      status:
+        available > 1 ? "In stock" : available === 1 ? "Low stock" : "On order",
+      updated: "Today",
+    };
+    if (idx >= 0) nextUnits[idx] = row;
+    else nextUnits.unshift(row);
   }
-  const isAvail = vehicle.status === "Available";
-  const isRes = vehicle.status === "Reserved";
-  return {
-    id: `units-${Date.now()}`,
-    model: modelName,
-    year: vehicle.year?.trim() || String(new Date().getFullYear()),
-    available: isAvail ? "1" : "0",
-    reserved: isRes ? "1" : "0",
-    status: isAvail ? "Low stock" : "On order",
-    updated: "Today",
-  };
+  return nextUnits;
 }
 
 /** Recomputes each customer's Purchases label from the current sales list (for demo mode). */

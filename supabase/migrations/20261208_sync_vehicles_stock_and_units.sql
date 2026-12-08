@@ -134,47 +134,101 @@ create trigger assign_vehicle_stock_no
   for each row
   execute function private.tg_assign_vehicle_stock_no();
 
--- 4. Auto-sync missing model into public.units on future vehicle inserts
+-- 4. Keep public.units synced on future vehicle inserts, edits, and deletes
+create or replace function private.sync_unit_for_model(target_model text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  clean_model text := btrim(coalesce(target_model, ''));
+  cnt int := 0;
+  yr int;
+  avail int := 0;
+  res int := 0;
+  unit_status text;
+begin
+  if clean_model = '' then
+    return;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(lower(clean_model)));
+
+  select
+    count(*)::int,
+    coalesce(max(v.year), extract(year from current_date)::int),
+    count(*) filter (where lower(coalesce(v.status, '')) = 'available')::int,
+    count(*) filter (where lower(coalesce(v.status, '')) = 'reserved')::int
+  into cnt, yr, avail, res
+  from public.vehicles v
+  where lower(btrim(coalesce(v.model, ''))) = lower(clean_model);
+
+  if cnt = 0 then
+    delete from public.units u
+    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model);
+    return;
+  end if;
+
+  unit_status := case
+    when avail > 1 then 'In stock'
+    when avail = 1 then 'Low stock'
+    else 'On order'
+  end;
+
+  update public.units u
+  set
+    year = yr,
+    available = avail,
+    reserved = res,
+    status = unit_status,
+    updated_at = now()
+  where lower(btrim(coalesce(u.model, ''))) = lower(clean_model);
+
+  if not found then
+    insert into public.units (model, year, available, reserved, status)
+    values (clean_model, yr, avail, res, unit_status);
+  end if;
+end;
+$$;
+
 create or replace function private.tg_sync_vehicle_to_units()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  clean_model text := btrim(coalesce(new.model, ''));
-  is_avail boolean := lower(coalesce(new.status, '')) = 'available';
-  is_res boolean := lower(coalesce(new.status, '')) = 'reserved';
 begin
-  if clean_model <> '' then
-    perform pg_advisory_xact_lock(hashtext(lower(clean_model)));
-    if not exists (
-      select 1
-      from public.units u
-      where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
-    ) then
-      insert into public.units (model, year, available, reserved, status)
-      values (
-        clean_model,
-        coalesce(new.year, extract(year from current_date)::int),
-        case when is_avail then 1 else 0 end,
-        case when is_res then 1 else 0 end,
-        case when is_avail then 'Low stock' else 'On order' end
-      );
+  if tg_op = 'DELETE' then
+    perform private.sync_unit_for_model(old.model);
+    return old;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if old.model is not distinct from new.model
+      and old.year is not distinct from new.year
+      and old.status is not distinct from new.status then
+      return new;
+    end if;
+    if lower(btrim(coalesce(old.model, ''))) <> lower(btrim(coalesce(new.model, ''))) then
+      perform private.sync_unit_for_model(old.model);
     end if;
   end if;
+
+  perform private.sync_unit_for_model(new.model);
   return new;
 end;
 $$;
 
 drop trigger if exists sync_vehicle_to_units on public.vehicles;
 create trigger sync_vehicle_to_units
-  after insert on public.vehicles
+  after insert or update or delete on public.vehicles
   for each row
   execute function private.tg_sync_vehicle_to_units();
 
 revoke all on function private.next_vehicle_stock_no() from public, anon, authenticated;
 revoke all on function private.tg_assign_vehicle_stock_no() from public, anon, authenticated;
+revoke all on function private.sync_unit_for_model(text) from public, anon, authenticated;
 revoke all on function private.tg_sync_vehicle_to_units() from public, anon, authenticated;
 
 -- Verification summary
