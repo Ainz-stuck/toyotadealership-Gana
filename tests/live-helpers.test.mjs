@@ -369,6 +369,16 @@ test("defaultStockNumber generates sequential codes and skips collisions", () =>
   assert.equal(edited[0].available, "2");
   assert.equal(edited[0].status, "In stock");
 
+  const inService = syncVehicleUnits(
+    edited,
+    [{ id: "v1", vehicle: "  RAV4 ", year: "2026", status: "In service" }],
+    ["rav4"],
+  );
+  assert.equal(inService[0].model, "RAV4");
+  assert.equal(inService[0].available, "0");
+  assert.equal(inService[0].reserved, "0");
+  assert.equal(inService[0].status, "On order");
+
   const updatedCustomers = syncCustomerPurchases(
     [
       { id: "c1", customer: "Emily Carter", purchases: "None" },

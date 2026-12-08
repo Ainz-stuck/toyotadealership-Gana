@@ -46,16 +46,26 @@ begin
     else 'On order'
   end;
 
-  update public.units u
-  set
-    year = yr,
-    available = avail,
-    reserved = res,
-    status = unit_status,
-    updated_at = now()
-  where lower(btrim(coalesce(u.model, ''))) = lower(clean_model);
-
-  if not found then
+  if exists (
+    select 1
+    from public.units u
+    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
+  ) then
+    update public.units u
+    set
+      year = yr,
+      available = avail,
+      reserved = res,
+      status = unit_status,
+      updated_at = now()
+    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
+      and (
+        u.year is distinct from yr
+        or u.available is distinct from avail
+        or u.reserved is distinct from res
+        or u.status is distinct from unit_status
+      );
+  else
     insert into public.units (model, year, available, reserved, status)
     values (clean_model, yr, avail, res, unit_status);
   end if;
@@ -123,6 +133,21 @@ begin
     select 1
     from public.vehicles v
     where lower(btrim(coalesce(v.model, ''))) = lower(btrim(coalesce(u.model, '')))
+  )
+  or coalesce(btrim(u.model), '') = '';
+
+  delete from public.units u
+  where exists (
+    select 1
+    from (
+      select distinct on (lower(btrim(coalesce(model, '')))) id as keep_id,
+        lower(btrim(coalesce(model, ''))) as model_key
+      from public.units
+      where coalesce(btrim(model), '') <> ''
+      order by lower(btrim(coalesce(model, ''))), updated_at desc nulls last, id asc
+    ) k
+    where k.model_key = lower(btrim(coalesce(u.model, '')))
+      and u.id <> k.keep_id
   );
 
   for m in (
@@ -134,6 +159,10 @@ begin
   end loop;
 end;
 $$;
+
+create unique index if not exists units_model_lower_key
+  on public.units (lower(btrim(model)))
+  where coalesce(btrim(model), '') <> '';
 
 -- Verification summary
 select
