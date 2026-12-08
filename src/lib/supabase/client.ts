@@ -11,6 +11,7 @@ import {
   mutateLiveRow,
   removeLiveRow,
   verifyStaffSignIn,
+  ymd,
   type RawRow,
 } from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
@@ -175,7 +176,12 @@ export async function deleteRow(page: PageKey, id: string) {
 }
 
 // ---------- staff auth ----------
-export type StaffUser = { id?: string; name: string; role: string };
+export type StaffUser = {
+  id?: string;
+  name: string;
+  role: string;
+  lastActive?: string | null;
+};
 async function currentStaff(): Promise<StaffUser | null> {
   const { data: u, error: authError } = await sb!.auth.getUser();
   if (authError?.name === "AuthSessionMissingError") return null;
@@ -183,13 +189,18 @@ async function currentStaff(): Promise<StaffUser | null> {
   if (!u.user) return null;
   const { data, error } = await sb!
     .from("staff")
-    .select("id, full_name, role")
+    .select("id, full_name, role, last_active")
     .eq("user_id", u.user.id)
     .eq("status", "Active")
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data
-    ? { id: String(data.id), name: data.full_name as string, role: data.role as string }
+    ? {
+        id: String(data.id),
+        name: data.full_name as string,
+        role: data.role as string,
+        lastActive: typeof data.last_active === "string" ? data.last_active : null,
+      }
     : null;
 }
 export async function staffSignIn(
@@ -198,7 +209,23 @@ export async function staffSignIn(
 ): Promise<StaffUser> {
   const { error } = await sb!.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  return verifyStaffSignIn(currentStaff, startLive, () => sb!.auth.signOut());
+  return verifyStaffSignIn(
+    async () => {
+      const staff = await currentStaff();
+      if (staff?.id && staff.lastActive?.slice(0, 10) !== ymd(new Date())) {
+        const { error: activeError } = await sb!
+          .from("staff")
+          .update({ last_active: new Date().toISOString() })
+          .eq("id", staff.id);
+        if (activeError) {
+          console.error("Could not update staff activity timestamp.", activeError);
+        }
+      }
+      return staff;
+    },
+    startLive,
+    () => sb!.auth.signOut(),
+  );
 }
 export async function restoreStaff(): Promise<StaffUser | null> {
   if (!sb) return null;

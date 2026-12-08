@@ -31,6 +31,7 @@ import {
 import {
   defaultStockNumber,
   demoUnitForVehicle,
+  syncCustomerPurchases,
   toIso,
 } from "@/lib/supabase/live-helpers";
 import type { Column, DataRow, PageKey } from "@/types/dealership";
@@ -164,6 +165,10 @@ export default function AdminApp() {
   const pendingTestDrives = (rows["test-drives"] ?? []).filter(
     (r) => r.status === "Scheduled",
   ).length;
+  const newInquiries = (rows["inquiries-services"] ?? []).filter(
+    (r) => r.status === "New",
+  ).length;
+  const pendingNotifications = pendingTestDrives + newInquiries;
 
   async function handleLogout() {
     try {
@@ -180,12 +185,14 @@ export default function AdminApp() {
     }
   }
 
-  function navigate(page: PageKey) {
+  function navigate(page: PageKey, openDialog = false) {
     setActivePage(page);
     setSearch("");
     setStatusFilter("All statuses");
     setTablePage(1);
     setSidebarOpen(false);
+    setEditingRow(null);
+    setDialogOpen(openDialog);
     if (live && (page === "inquiries-services" || page === "test-drives")) {
       void refreshRows([page])
         .then(() => {
@@ -398,6 +405,12 @@ export default function AdminApp() {
           const syncedUnit = demoUnitForVehicle(current.units ?? [], updated);
           if (syncedUnit) next.units = [syncedUnit, ...(current.units ?? [])];
         }
+        if (activePage === "sales" || activePage === "customers") {
+          next.customers = syncCustomerPurchases(
+            next.customers ?? current.customers ?? [],
+            next.sales ?? current.sales ?? [],
+          );
+        }
         if (activePage !== "activity")
           next.activity = [activityEntry, ...(current.activity ?? [])];
         return next;
@@ -440,6 +453,12 @@ export default function AdminApp() {
             (item) => item.id !== row.id,
           ),
         };
+        if (activePage === "sales") {
+          next.customers = syncCustomerPurchases(
+            current.customers ?? [],
+            next.sales ?? [],
+          );
+        }
         if (activePage !== "activity")
           next.activity = [activityEntry, ...(current.activity ?? [])];
         return next;
@@ -483,19 +502,30 @@ export default function AdminApp() {
         <Topbar
           pageTitle={activePage === "overview" ? "Overview" : (config?.title ?? "")}
           sidebarOpen={sidebarOpen}
-          pendingTestDrives={pendingTestDrives}
+          pendingNotifications={pendingNotifications}
           theme={theme}
           profileInitials={profileInitials}
           profileName={profileName}
           userRole={userRole}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
-          onNotify={() =>
+          onNotify={() => {
+            const parts: string[] = [];
+            if (pendingTestDrives) {
+              parts.push(
+                `${pendingTestDrives} test drive${pendingTestDrives > 1 ? "s" : ""}`,
+              );
+            }
+            if (newInquiries) {
+              parts.push(
+                `${newInquiries} new inquir${newInquiries > 1 ? "ies" : "y"}`,
+              );
+            }
             setNotice(
-              pendingTestDrives
-                ? `${pendingTestDrives} test drive request${pendingTestDrives > 1 ? "s" : ""} awaiting confirmation.`
+              parts.length
+                ? `${parts.join(" and ")} awaiting review.`
                 : "No new notifications.",
-            )
-          }
+            );
+          }}
           onToggleTheme={() =>
             updateStoredTheme(theme === "dark" ? "light" : "dark")
           }

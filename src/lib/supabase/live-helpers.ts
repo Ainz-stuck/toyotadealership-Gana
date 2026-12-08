@@ -59,6 +59,25 @@ export function demoUnitForVehicle(
   };
 }
 
+/** Recomputes each customer's Purchases label from the current sales list (for demo mode). */
+export function syncCustomerPurchases(
+  customers: readonly DataRow[],
+  sales: readonly DataRow[],
+): DataRow[] {
+  const counts = new Map<string, number>();
+  for (const sale of sales) {
+    const name = (sale.customer ?? "").trim().toLowerCase();
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return customers.map((customer) => {
+    const n = counts.get((customer.customer ?? "").trim().toLowerCase()) ?? 0;
+    return {
+      ...customer,
+      purchases: n ? `${n} vehicle${n > 1 ? "s" : ""}` : "None",
+    };
+  });
+}
+
 export function statusClass(status: string) {
   const value = status.toLowerCase();
   if (["available", "active", "completed", "confirmed", "complete", "in stock"].includes(value)) {

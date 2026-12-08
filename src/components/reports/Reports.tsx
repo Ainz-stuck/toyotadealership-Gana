@@ -176,6 +176,7 @@ export default function Reports({
               }
             }}
             onReset={() => {
+              setUseDrillSeries(false);
               setTimeSlice({});
               setProductSlice({});
             }}
@@ -264,7 +265,6 @@ export default function Reports({
             />
 
             <TopModelsCard
-              topModels={analytics.topModels}
               breakdown={analytics.productBreakdown}
               productSlice={productSlice}
               onDrillProduct={setProductSlice}

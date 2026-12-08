@@ -103,13 +103,6 @@ export type PipelineBucket = {
   tone: "positive" | "pending" | "warning" | "muted";
 };
 
-export type ModelRevenue = {
-  model: string;
-  deals: number;
-  revenue: number;
-  sharePct: number;
-};
-
 export type InventoryModelHealth = {
   id: string;
   model: string;
@@ -136,7 +129,6 @@ export type DashboardAnalytics = {
   previousPeriodDeals: number;
   series: SeriesPoint[];
   pipeline: PipelineBucket[];
-  topModels: ModelRevenue[];
   filteredSales: DataRow[];
   productBreakdown: ProductBreakdownRow[];
   inventoryBreakdown: InventoryBreakdownRow[];
@@ -266,7 +258,23 @@ export function toggleInventoryModel(
   return { status: current.status ?? match?.status, model };
 }
 
-function buildVehicleLookup(vehicles: DataRow[]) {
+function extractModelLine(name: string, knownModels: readonly string[]) {
+  const lower = name.toLowerCase();
+  const hit = knownModels.find((model) => {
+    const target = model.toLowerCase();
+    return lower === target || lower.startsWith(`${target} `);
+  });
+  return hit ?? (name.split(/\s+/)[0] || "Other");
+}
+
+function buildVehicleLookup(vehicles: DataRow[], inventoryRows: DataRow[] = []) {
+  const knownModels = Array.from(
+    new Set(
+      inventoryRows
+        .map((row) => (row.model || "").trim())
+        .filter(Boolean),
+    ),
+  ).sort((a, b) => b.length - a.length);
   const byName = new Map<string, string>();
   const byModel = new Map<string, string>();
   for (const v of vehicles) {
@@ -274,10 +282,10 @@ function buildVehicleLookup(vehicles: DataRow[]) {
     const category = (v.type || "Other").trim() || "Other";
     if (!name) continue;
     byName.set(name.toLowerCase(), category);
-    const modelLine = name.split(/\s+/)[0]?.toLowerCase();
+    const modelLine = extractModelLine(name, knownModels).toLowerCase();
     if (modelLine && !byModel.has(modelLine)) byModel.set(modelLine, category);
   }
-  return { byName, byModel };
+  return { byName, byModel, knownModels };
 }
 
 function saleProductInfo(
@@ -285,7 +293,7 @@ function saleProductInfo(
   lookup: ReturnType<typeof buildVehicleLookup>,
 ) {
   const vehicle = (sale.vehicle || "").trim() || "Other";
-  const model = vehicle.split(/\s+/)[0] || "Other";
+  const model = extractModelLine(vehicle, lookup.knownModels);
   const category =
     lookup.byName.get(vehicle.toLowerCase()) ??
     lookup.byModel.get(model.toLowerCase()) ??
@@ -318,6 +326,7 @@ export function filterSalesBySlice(
   timeSlice: TimeSlice = {},
   productSlice: ProductSlice = {},
   now = new Date(),
+  inventoryRows: DataRow[] = [],
 ): DataRow[] {
   const hasTime =
     timeSlice.year != null ||
@@ -327,7 +336,7 @@ export function filterSalesBySlice(
     productSlice.category || productSlice.model || productSlice.vehicle,
   );
   if (!hasTime && !hasProduct) return sales;
-  const lookup = buildVehicleLookup(vehicles);
+  const lookup = buildVehicleLookup(vehicles, inventoryRows);
   return sales.filter((sale) => {
     if (hasTime) {
       const d = toDate(sale.dateIso || sale.date || "", now);
@@ -512,8 +521,9 @@ export function buildProductBreakdown(
   sales: DataRow[],
   vehicles: DataRow[],
   slice: ProductSlice = {},
+  inventoryRows: DataRow[] = [],
 ): ProductBreakdownRow[] {
-  const lookup = buildVehicleLookup(vehicles);
+  const lookup = buildVehicleLookup(vehicles, inventoryRows);
   const groups = new Map<
     string,
     { deals: number; revenue: number; nextSlice: ProductSlice | null }
@@ -647,6 +657,7 @@ export function buildDashboardAnalytics({
     {},
     productSlice,
     now,
+    inventoryRows,
   );
   const scopedSales = filterSalesBySlice(
     productScopedSales,
@@ -679,7 +690,6 @@ export function buildDashboardAnalytics({
   let completedCount = 0;
   let pipelineCount = 0;
   const statusMap = new Map<string, { count: number; revenue: number }>();
-  const modelMap = new Map<string, { deals: number; revenue: number }>();
 
   for (const sale of scopedSales) {
     const status = sale.status || "Pending";
@@ -695,14 +705,6 @@ export function buildDashboardAnalytics({
     } else if (status === "Processing" || status === "Pending") {
       pipelineCount += 1;
       pipelineRevenue += amount;
-    }
-
-    if (status !== "Cancelled") {
-      const model = sale.vehicle?.split(" ")[0] || "Other";
-      const m = modelMap.get(model) ?? { deals: 0, revenue: 0 };
-      m.deals += 1;
-      m.revenue += amount;
-      modelMap.set(model, m);
     }
   }
 
@@ -735,20 +737,6 @@ export function buildDashboardAnalytics({
       tone,
     };
   });
-
-  const totalModelRevenue = Math.max(
-    1,
-    Array.from(modelMap.values()).reduce((sum, m) => sum + m.revenue, 0),
-  );
-  const topModels: ModelRevenue[] = Array.from(modelMap.entries())
-    .map(([model, data]) => ({
-      model,
-      deals: data.deals,
-      revenue: data.revenue,
-      sharePct: Math.round((data.revenue / totalModelRevenue) * 100),
-    }))
-    .sort((a, b) => b.revenue - a.revenue)
-    .slice(0, 5);
 
   const models: InventoryModelHealth[] = scopedInventory.inventoryRows.map(
     (row) => {
@@ -819,9 +807,13 @@ export function buildDashboardAnalytics({
     previousPeriodDeals,
     series,
     pipeline,
-    topModels,
     filteredSales: scopedSales,
-    productBreakdown: buildProductBreakdown(scopedSales, vehicles, productSlice),
+    productBreakdown: buildProductBreakdown(
+      scopedSales,
+      vehicles,
+      productSlice,
+      inventoryRows,
+    ),
     inventoryBreakdown: buildInventoryBreakdown(inventoryRows, inventorySlice),
     inventory: {
       totalUnits,

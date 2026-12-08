@@ -13,6 +13,7 @@ import {
   parseWhen,
   removeLiveRow,
   statusClass,
+  syncCustomerPurchases,
   toIso,
   validateFields,
   verifyStaffSignIn,
@@ -349,4 +350,17 @@ test("defaultStockNumber generates sequential codes and skips collisions", () =>
     demoUnitForVehicle([{ id: "u1", model: "RAV4" }], { vehicle: "rav4", status: "Available" }),
     null,
   );
+
+  const updatedCustomers = syncCustomerPurchases(
+    [
+      { id: "c1", customer: "Emily Carter", purchases: "None" },
+      { id: "c2", customer: "Marcus Lee", purchases: "2 vehicles" },
+    ],
+    [
+      { id: "s1", customer: "emily carter" },
+      { id: "s2", customer: "Emily Carter" },
+    ],
+  );
+  assert.equal(updatedCustomers[0].purchases, "2 vehicles");
+  assert.equal(updatedCustomers[1].purchases, "None");
 });

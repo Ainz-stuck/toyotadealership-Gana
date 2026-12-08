@@ -28,7 +28,7 @@ import { statusClass } from "@/lib/supabase/live-helpers";
 import type { DataRow, PageKey } from "@/types/dealership";
 
 type DashboardProps = {
-  onNavigate: (page: PageKey) => void;
+  onNavigate: (page: PageKey, openDialog?: boolean) => void;
   onExportInventory: () => void;
   onExportRows?: (page: PageKey, rows: DataRow[], filename?: string) => void;
   recentActivity: DataRow[];
@@ -113,6 +113,7 @@ export default function Dashboard({
   }
 
   function resetSlices() {
+    setUseDrillSeries(false);
     setTimeSlice({});
     setProductSlice({});
     setInventorySlice({});
@@ -412,7 +413,6 @@ export default function Dashboard({
           actionLabel="Transactions ↗"
         />
         <TopModelsCard
-          topModels={analytics.topModels}
           breakdown={analytics.productBreakdown}
           productSlice={productSlice}
           onDrillProduct={setProductSlice}
@@ -432,28 +432,28 @@ export default function Dashboard({
             <p>Jump straight to common dealership tasks</p>
           </div>
           <div className="quick-action-pills">
-            <button type="button" onClick={() => onNavigate("vehicles")}>
+            <button type="button" onClick={() => onNavigate("vehicles", true)}>
               <NavigationIcon name="vehicles" />
               <span>Add vehicle</span>
               <i className="pill-arrow" aria-hidden="true">
                 ↗
               </i>
             </button>
-            <button type="button" onClick={() => onNavigate("customers")}>
+            <button type="button" onClick={() => onNavigate("customers", true)}>
               <NavigationIcon name="customers" />
               <span>Add customer</span>
               <i className="pill-arrow" aria-hidden="true">
                 ↗
               </i>
             </button>
-            <button type="button" onClick={() => onNavigate("sales")}>
+            <button type="button" onClick={() => onNavigate("sales", true)}>
               <NavigationIcon name="sales" />
               <span>Record a sale</span>
               <i className="pill-arrow" aria-hidden="true">
                 ↗
               </i>
             </button>
-            <button type="button" onClick={() => onNavigate("test-drives")}>
+            <button type="button" onClick={() => onNavigate("test-drives", true)}>
               <NavigationIcon name="test-drives" />
               <span>Schedule drive</span>
               <i className="pill-arrow" aria-hidden="true">

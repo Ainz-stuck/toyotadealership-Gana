@@ -67,8 +67,8 @@ test("buildDashboardAnalytics aggregates pipeline, top models, inventory, and te
   assert.equal(analytics.avgDealValue, 1500000);
   assert.equal(analytics.conversionPct, 50);
   assert.equal(analytics.revenueDeltaPct, 100);
-  assert.equal(analytics.topModels[0].model, "RAV4");
-  assert.equal(analytics.topModels[0].revenue, 3000000);
+  assert.equal(analytics.productBreakdown[0].deals, 3);
+  assert.equal(analytics.productBreakdown[0].revenue, 4500000);
   assert.equal(analytics.inventory.totalUnits, 20);
   assert.equal(analytics.inventory.utilizationPct, 45);
   assert.equal(analytics.inventory.lowStockCount, 1);
@@ -253,4 +253,31 @@ test("summarizeChartSeries computes peak, totals, variance, and averages", () =>
   const rootDeals = summarizeChartSeries(multiYear, "deals", true);
   assert.equal(rootDeals.previousTotal, 4);
   assert.equal(rootDeals.netDelta, 2);
+
+  const crossSales = [
+    { id: "x1", vehicle: "Corolla Cross LE", status: "Completed", amount: "1500" },
+    { id: "x2", vehicle: "Corolla Altis", status: "Completed", amount: "1200" },
+  ];
+  const crossVehicles = [
+    { id: "v1", vehicle: "Corolla Cross LE", type: "SUV" },
+    { id: "v2", vehicle: "Corolla Altis", type: "SUV" },
+  ];
+  const crossUnits = [
+    { id: "u1", model: "Corolla Cross" },
+    { id: "u2", model: "Corolla" },
+  ];
+  const crossModels = buildProductBreakdown(
+    crossSales,
+    crossVehicles,
+    { category: "SUV" },
+    crossUnits,
+  );
+  assert.deepEqual(
+    crossModels.map((row) => row.label),
+    ["Corolla Cross", "Corolla"],
+  );
+  assert.equal(
+    filterSalesBySlice(crossSales, crossVehicles, {}, { category: "SUV", model: "Corolla Cross" }, new Date(), crossUnits).length,
+    1,
+  );
 });

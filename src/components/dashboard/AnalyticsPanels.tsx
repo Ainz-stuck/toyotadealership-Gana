@@ -2,7 +2,6 @@ import type {
   InventoryBreakdownRow,
   InventoryModelHealth,
   InventorySlice,
-  ModelRevenue,
   PipelineBucket,
   ProductBreakdownRow,
   ProductSlice,
@@ -120,7 +119,6 @@ export function DealPipelineCard({
 }
 
 export function TopModelsCard({
-  topModels,
   breakdown,
   productSlice = {},
   onDrillProduct,
@@ -131,8 +129,7 @@ export function TopModelsCard({
   actionLabel,
   className = "",
 }: {
-  topModels: ModelRevenue[];
-  breakdown?: ProductBreakdownRow[];
+  breakdown: ProductBreakdownRow[];
   productSlice?: ProductSlice;
   onDrillProduct?: (next: ProductSlice) => void;
   onRollUpProduct?: () => void;
@@ -142,16 +139,7 @@ export function TopModelsCard({
   actionLabel?: string;
   className?: string;
 }) {
-  const rows: ProductBreakdownRow[] =
-    breakdown ??
-    topModels.map((item) => ({
-      key: item.model,
-      label: item.model,
-      deals: item.deals,
-      revenue: item.revenue,
-      sharePct: item.sharePct,
-      nextSlice: null,
-    }));
+  const rows = breakdown;
 
   const dynamicTitle = productSlice.model
     ? `Trims in ${productSlice.model}`

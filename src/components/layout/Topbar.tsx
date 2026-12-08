@@ -3,7 +3,7 @@ import NavigationIcon from "@/components/layout/NavigationIcon";
 export default function Topbar({
   pageTitle,
   sidebarOpen,
-  pendingTestDrives,
+  pendingNotifications,
   theme,
   profileInitials,
   profileName,
@@ -15,7 +15,7 @@ export default function Topbar({
 }: {
   pageTitle: string;
   sidebarOpen: boolean;
-  pendingTestDrives: number;
+  pendingNotifications: number;
   theme: "light" | "dark";
   profileInitials: string;
   profileName: string;
@@ -46,11 +46,11 @@ export default function Topbar({
       <div className="topbar-actions">
         <button
           className="notification-button"
-          aria-label={`Notifications, ${pendingTestDrives} test drive requests awaiting confirmation`}
+          aria-label={`Notifications, ${pendingNotifications} pending request${pendingNotifications === 1 ? "" : "s"}`}
           onClick={onNotify}
         >
           <NavigationIcon name="bell" />
-          {pendingTestDrives > 0 && <span />}
+          {pendingNotifications > 0 && <span />}
         </button>
         <button
           className="theme-toggle"
