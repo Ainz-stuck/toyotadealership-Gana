@@ -119,6 +119,11 @@ $$;
 
 revoke all on function private.protect_staff_identity() from public, anon, authenticated;
 
+drop trigger if exists protect_staff_identity on public.staff;
+create trigger protect_staff_identity
+  before update on public.staff
+  for each row execute function private.protect_staff_identity();
+
 -- 3. Drop broad legacy staff policies while preserving Customer Portal policies
 do $$
 declare

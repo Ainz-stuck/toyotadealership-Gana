@@ -134,7 +134,7 @@ create trigger assign_vehicle_stock_no
   for each row
   execute function private.tg_assign_vehicle_stock_no();
 
--- 4. Continuous vehicles <-> units sync trigger lives in 20261209_prune_vehicles_to_customer_35.sql.
+-- 4. Continuous vehicles <-> units sync trigger and 35-model prune live in 20261211_restore_35_customer_vehicles.sql.
 revoke all on function private.next_vehicle_stock_no() from public, anon, authenticated;
 revoke all on function private.tg_assign_vehicle_stock_no() from public, anon, authenticated;
 
