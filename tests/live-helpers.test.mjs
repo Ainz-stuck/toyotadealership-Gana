@@ -8,6 +8,7 @@ import {
   DEPARTMENTS,
   readablePagesForDepartment,
   resolveDepartment,
+  staffSelfEditError,
 } from "../src/lib/config/roles.ts";
 import { initialRows } from "../src/lib/data/demo-seed.ts";
 import {
@@ -460,4 +461,9 @@ test("department roles enforce page visibility, write boundaries, and admin over
     maps.staff.to({ staff: "Casey", email: "c@b.com", role: "Inventory specialist", department: "Inventory", status: "Active" }, true).access_level,
     "staff",
   );
+
+  assert.equal(staffSelfEditError(true, "Active", "Management"), "");
+  assert.match(staffSelfEditError(true, "Suspended", "Management"), /deactivated/);
+  assert.match(staffSelfEditError(true, "Active", "Sales"), /Management/);
+  assert.equal(staffSelfEditError(false, "Suspended", "Sales"), "");
 });

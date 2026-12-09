@@ -2,7 +2,7 @@ import { initialRows } from "@/lib/data/demo-seed";
 import { getLiveRows, live, subscribeLive } from "@/lib/supabase/client";
 import type { DataRow, PageKey } from "@/types/dealership";
 
-const ROWS_KEY = "toyota-dealership-rows-v2";
+const ROWS_KEY = "toyota-dealership-rows-v3";
 
 function getStoredRows(): Partial<Record<PageKey, DataRow[]>> {
   try {

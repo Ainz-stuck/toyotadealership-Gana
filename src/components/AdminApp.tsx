@@ -17,6 +17,7 @@ import {
   canWritePage,
   defaultPageForDepartment,
   DEMO_ROLE_TITLES,
+  staffSelfEditError,
   type Department,
 } from "@/lib/config/roles";
 import {
@@ -339,14 +340,16 @@ export default function AdminApp() {
 
   async function saveRecord(values: Record<string, string>, status: string) {
     if (!config || isReadOnlyPage) return;
-    if (
-      effectivePage === "staff" &&
-      editingRow &&
-      isOwnStaffRow(editingRow) &&
-      status !== "Active"
-    ) {
-      setNotice("Your active signed-in staff account cannot be deactivated.");
-      return;
+    if (effectivePage === "staff" && editingRow) {
+      const selfError = staffSelfEditError(
+        isOwnStaffRow(editingRow),
+        status,
+        values.department,
+      );
+      if (selfError) {
+        setNotice(selfError);
+        return;
+      }
     }
     const trimmed = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, value.trim()]),

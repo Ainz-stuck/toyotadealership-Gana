@@ -160,6 +160,10 @@ begin
 end;
 $$;
 
+create index if not exists vehicles_model_lower_idx
+  on public.vehicles (lower(btrim(model)))
+  where coalesce(btrim(model), '') <> '';
+
 create unique index if not exists units_model_lower_key
   on public.units (lower(btrim(model)))
   where coalesce(btrim(model), '') <> '';

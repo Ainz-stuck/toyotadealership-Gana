@@ -109,3 +109,19 @@ export function readablePagesForDepartment(department: Department): PageKey[] {
     (page) => page !== "overview" && page !== "reports",
   );
 }
+
+/** Prevents the signed-in Management user from deactivating or demoting their own account. */
+export function staffSelfEditError(
+  isOwnRow: boolean,
+  status: string,
+  department?: string | null,
+): string {
+  if (!isOwnRow) return "";
+  if (status !== "Active") {
+    return "Your active signed-in staff account cannot be deactivated.";
+  }
+  if ((department ?? "").trim().toLowerCase() !== "management") {
+    return "Your active Management account cannot be moved to another department.";
+  }
+  return "";
+}

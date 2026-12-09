@@ -106,8 +106,11 @@ begin
     raise exception 'Staff user links cannot be changed from the client API.'
       using errcode = '42501';
   end if;
-  if old.user_id = caller and new.status <> 'Active' then
-    raise exception 'You cannot deactivate your own active staff account.'
+  if old.user_id = caller and (
+    new.status <> 'Active'
+    or (old.department = 'Management' and new.department is distinct from 'Management')
+  ) then
+    raise exception 'You cannot deactivate or demote your own active Management account.'
       using errcode = '42501';
   end if;
   return new;
@@ -232,7 +235,10 @@ create policy staff_update_policy
   using ((select private.is_management()))
   with check (
     (select private.is_management())
-    and (user_id is distinct from (select auth.uid()) or status = 'Active')
+    and (
+      user_id is distinct from (select auth.uid())
+      or (status = 'Active' and department = 'Management')
+    )
   );
 create policy staff_delete_policy
   on public.staff for delete to authenticated
@@ -252,8 +258,7 @@ begin
   update public.staff
   set last_active = now()
   where user_id = (select auth.uid())
-    and status = 'Active'
-    and (last_active is null or last_active::date < current_date);
+    and status = 'Active';
 end;
 $$;
 
