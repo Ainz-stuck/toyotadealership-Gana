@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
+  DEMO_ROLE_TITLES,
+  DEPARTMENTS,
+  type Department,
+} from "@/lib/config/roles";
+import {
   authUnavailable,
   live,
   staffSignIn,
@@ -16,6 +21,7 @@ export default function Login({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [department, setDepartment] = useState<Department>("Management");
   const [error, setError] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
 
@@ -35,7 +41,8 @@ export default function Login({
         const name = email.split("@")[0].split(/[._-]/)[0];
         onLogin({
           name: name.charAt(0).toUpperCase() + name.slice(1),
-          role: "Demo user",
+          role: DEMO_ROLE_TITLES[department],
+          department,
         });
       }
     } catch (e) {
@@ -126,6 +133,24 @@ export default function Login({
               required
             />
           </label>
+          {!live && (
+            <label className="form-field">
+              <span>Department (demo preview)</span>
+              <select
+                value={department}
+                disabled={submitting}
+                onChange={(event) =>
+                  setDepartment(event.target.value as Department)
+                }
+              >
+                {DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {error && (
             <p id="login-error" className="form-error" role="alert">
               {error}

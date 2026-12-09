@@ -1,4 +1,5 @@
 import NavigationIcon from "@/components/layout/NavigationIcon";
+import { DEPARTMENTS, type Department } from "@/lib/config/roles";
 
 export default function Topbar({
   pageTitle,
@@ -8,6 +9,8 @@ export default function Topbar({
   profileInitials,
   profileName,
   userRole,
+  userDepartment,
+  onSwitchDemoDepartment,
   onToggleSidebar,
   onNotify,
   onToggleTheme,
@@ -20,6 +23,8 @@ export default function Topbar({
   profileInitials: string;
   profileName: string;
   userRole: string;
+  userDepartment: Department;
+  onSwitchDemoDepartment?: (department: Department) => void;
   onToggleSidebar: () => void;
   onNotify: () => void;
   onToggleTheme: () => void;
@@ -44,6 +49,22 @@ export default function Topbar({
         <strong>{pageTitle}</strong>
       </div>
       <div className="topbar-actions">
+        {onSwitchDemoDepartment && (
+          <select
+            className="filter-select demo-role-select"
+            aria-label="Demo department role"
+            value={userDepartment}
+            onChange={(event) =>
+              onSwitchDemoDepartment(event.target.value as Department)
+            }
+          >
+            {DEPARTMENTS.map((dept) => (
+              <option key={dept} value={dept}>
+                Role: {dept}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           className="notification-button"
           aria-label={`Notifications, ${pendingNotifications} pending request${pendingNotifications === 1 ? "" : "s"}`}
@@ -68,7 +89,11 @@ export default function Topbar({
           <span className="top-profile-avatar">{profileInitials}</span>
           <span className="top-profile-info">
             <strong>{profileName}</strong>
-            <small>{userRole}</small>
+            <small>
+              {userRole && userRole !== userDepartment
+                ? `${userRole} · ${userDepartment}`
+                : userDepartment}
+            </small>
           </span>
         </div>
         <button className="logout-button" type="button" onClick={onLogout}>

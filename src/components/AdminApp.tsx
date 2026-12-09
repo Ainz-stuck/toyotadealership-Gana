@@ -13,6 +13,13 @@ import Reports from "@/components/reports/Reports";
 import { pageConfig } from "@/lib/config/dealership-pages";
 import { formatMoney, parseAmount } from "@/lib/config/format";
 import {
+  canReadPage,
+  canWritePage,
+  defaultPageForDepartment,
+  DEMO_ROLE_TITLES,
+  type Department,
+} from "@/lib/config/roles";
+import {
   getRowsSnapshot,
   getServerRows,
   subscribeToRows,
@@ -84,8 +91,9 @@ export default function AdminApp() {
   // Live (Supabase) mode requires a real staff sign-in; demo mode skips it.
   const [signedIn, setSignedIn] = useState(demoMode);
   const [ready, setReady] = useState(!live);
-  const [userName, setUserName] = useState(demoMode ? "Demo user" : "");
-  const [userRole, setUserRole] = useState(demoMode ? "Demo user" : "");
+  const [userName, setUserName] = useState(demoMode ? "Dealer Administrator" : "");
+  const [userRole, setUserRole] = useState(demoMode ? "Owner" : "");
+  const [userDepartment, setUserDepartment] = useState<Department>("Management");
   const [userStaffId, setUserStaffId] = useState("");
   const [restoreError, setRestoreError] = useState("");
   const [search, setSearch] = useState("");
@@ -114,6 +122,8 @@ export default function AdminApp() {
           setUserStaffId(staff.id ?? "");
           setUserName(staff.name);
           setUserRole(staff.role);
+          setUserDepartment(staff.department);
+          setActivePage(defaultPageForDepartment(staff.department));
           setSignedIn(true);
         }
       })
@@ -130,8 +140,15 @@ export default function AdminApp() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const config = pageConfig[activePage];
-  const currentRows = useMemo(() => rows[activePage] ?? [], [rows, activePage]);
+  const effectivePage: PageKey = canReadPage(userDepartment, activePage)
+    ? activePage
+    : defaultPageForDepartment(userDepartment);
+  const isReadOnlyPage = !canWritePage(userDepartment, effectivePage, live);
+  const config = pageConfig[effectivePage];
+  const currentRows = useMemo(
+    () => rows[effectivePage] ?? [],
+    [rows, effectivePage],
+  );
   const visibleRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return currentRows.filter((row) => {
@@ -162,18 +179,20 @@ export default function AdminApp() {
       .map((w) => w[0])
       .join("")
       .toUpperCase() || "?";
-  const pendingTestDrives = (rows["test-drives"] ?? []).filter(
-    (r) => r.status === "Scheduled",
-  ).length;
-  const newInquiries = (rows["inquiries-services"] ?? []).filter(
-    (r) => r.status === "New",
-  ).length;
+  const pendingTestDrives = canReadPage(userDepartment, "test-drives")
+    ? (rows["test-drives"] ?? []).filter((r) => r.status === "Scheduled").length
+    : 0;
+  const newInquiries = canReadPage(userDepartment, "inquiries-services")
+    ? (rows["inquiries-services"] ?? []).filter((r) => r.status === "New").length
+    : 0;
   const pendingNotifications = pendingTestDrives + newInquiries;
 
   async function handleLogout() {
     try {
       if (live) await signOutStaff();
       setUserStaffId("");
+      setUserDepartment("Management");
+      setActivePage("overview");
       setSignedIn(false);
       setSidebarOpen(false);
     } catch (error) {
@@ -186,13 +205,17 @@ export default function AdminApp() {
   }
 
   function navigate(page: PageKey, openDialog = false) {
+    if (!canReadPage(userDepartment, page)) {
+      setNotice(`Your ${userDepartment} role does not have access to that section.`);
+      return;
+    }
     setActivePage(page);
     setSearch("");
     setStatusFilter("All statuses");
     setTablePage(1);
     setSidebarOpen(false);
     setEditingRow(null);
-    setDialogOpen(openDialog);
+    setDialogOpen(openDialog && canWritePage(userDepartment, page, live));
     if (live && (page === "inquiries-services" || page === "test-drives")) {
       void refreshRows([page])
         .then(() => {
@@ -259,15 +282,29 @@ export default function AdminApp() {
     );
   }
 
+  function switchDemoDepartment(department: Department) {
+    if (live) return;
+    setUserDepartment(department);
+    setUserRole(DEMO_ROLE_TITLES[department]);
+    setActivePage((prev) =>
+      canReadPage(department, prev) ? prev : defaultPageForDepartment(department),
+    );
+    setSearch("");
+    setStatusFilter("All statuses");
+    setTablePage(1);
+    setDialogOpen(false);
+    setEditingRow(null);
+    setNotice(`Switched preview to ${department} role.`);
+  }
+
   function exportRows() {
-    exportPageRows(activePage, visibleRows);
+    exportPageRows(effectivePage, visibleRows);
   }
 
   function exportInventory() {
+    if (!canReadPage(userDepartment, "vehicles")) return;
     exportPageRows("vehicles", rows.vehicles ?? [], "vehicles.csv");
   }
-
-  const isReadOnlyActivity = live && activePage === "activity";
 
   function isOwnStaffRow(row: DataRow) {
     return userStaffId
@@ -276,8 +313,8 @@ export default function AdminApp() {
   }
 
   function canDeleteRow(row: DataRow) {
-    if (isReadOnlyActivity) return false;
-    return activePage === "staff" ? !isOwnStaffRow(row) : true;
+    if (isReadOnlyPage) return false;
+    return effectivePage === "staff" ? !isOwnStaffRow(row) : true;
   }
 
   function closeDialog() {
@@ -301,9 +338,9 @@ export default function AdminApp() {
   }
 
   async function saveRecord(values: Record<string, string>, status: string) {
-    if (!config || isReadOnlyActivity) return;
+    if (!config || isReadOnlyPage) return;
     if (
-      activePage === "staff" &&
+      effectivePage === "staff" &&
       editingRow &&
       isOwnStaffRow(editingRow) &&
       status !== "Active"
@@ -314,7 +351,7 @@ export default function AdminApp() {
     const trimmed = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, value.trim()]),
     );
-    if (!live && activePage === "vehicles" && !trimmed.stock) {
+    if (!live && effectivePage === "vehicles" && !trimmed.stock) {
       trimmed.stock =
         editingRow?.stock?.trim() ||
         defaultStockNumber(
@@ -325,7 +362,7 @@ export default function AdminApp() {
     if (live) {
       try {
         await saveRow(
-          activePage,
+          effectivePage,
           {
             ...(editingRow ?? { id: "" }),
             ...trimmed,
@@ -349,21 +386,21 @@ export default function AdminApp() {
       year: "numeric",
     });
     const formatted = { ...trimmed };
-    if (activePage === "vehicles") {
+    if (effectivePage === "vehicles") {
       formatted.price = formatted.price
         ? formatMoney(parseAmount(formatted.price), 2)
         : "—";
     }
-    if (activePage === "sales" && formatted.amount) {
+    if (effectivePage === "sales" && formatted.amount) {
       formatted.amount = formatMoney(parseAmount(formatted.amount), 2);
     }
-    if (activePage === "test-drives" && !formatted.advisor) {
+    if (effectivePage === "test-drives" && !formatted.advisor) {
       formatted.advisor = "Unassigned";
     }
     for (const field of config.fields) {
       if (field.type !== "date") continue;
       if (!formatted[field.key]) {
-        if (activePage === "sales") formatted.dateIso = "";
+        if (effectivePage === "sales") formatted.dateIso = "";
         continue;
       }
       const iso = toIso(formatted[field.key]);
@@ -372,20 +409,20 @@ export default function AdminApp() {
           "en-US",
           { month: "short", day: "numeric", year: "numeric" },
         );
-        if (activePage === "sales") formatted.dateIso = iso;
+        if (effectivePage === "sales") formatted.dateIso = iso;
       }
     }
     const updated: DataRow = {
-      ...(editingRow ?? { id: `${activePage}-${Date.now()}` }),
+      ...(editingRow ?? { id: `${effectivePage}-${Date.now()}` }),
       ...formatted,
-      ...(activePage === "customers"
+      ...(effectivePage === "customers"
         ? { purchases: editingRow?.purchases ?? "None" }
         : {}),
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
       ...(!editingRow && config.dateKey && !formatted[config.dateKey]
         ? {
             [config.dateKey]: now,
-            ...(activePage === "sales" ? { dateIso: toIso("today") ?? "" } : {}),
+            ...(effectivePage === "sales" ? { dateIso: toIso("today") ?? "" } : {}),
           }
         : {}),
     };
@@ -397,14 +434,14 @@ export default function AdminApp() {
       updateRows((current) => {
         const next = {
           ...current,
-          [activePage]: editingRow
-            ? (current[activePage] ?? []).map((item) =>
+          [effectivePage]: editingRow
+            ? (current[effectivePage] ?? []).map((item) =>
                 item.id === editingRow.id ? updated : item,
               )
-            : [updated, ...(current[activePage] ?? [])],
+            : [updated, ...(current[effectivePage] ?? [])],
         };
         if (
-          activePage === "vehicles" &&
+          effectivePage === "vehicles" &&
           (!editingRow ||
             editingRow.vehicle !== updated.vehicle ||
             editingRow.year !== updated.year ||
@@ -415,13 +452,13 @@ export default function AdminApp() {
             updated.vehicle,
           ]);
         }
-        if (activePage === "sales" || activePage === "customers") {
+        if (effectivePage === "sales" || effectivePage === "customers") {
           next.customers = syncCustomerPurchases(
             next.customers ?? current.customers ?? [],
             next.sales ?? current.sales ?? [],
           );
         }
-        if (activePage !== "activity")
+        if (effectivePage !== "activity")
           next.activity = [activityEntry, ...(current.activity ?? [])];
         return next;
       });
@@ -438,7 +475,7 @@ export default function AdminApp() {
     if (!config || !canDeleteRow(row)) return;
     if (live) {
       try {
-        await deleteRow(activePage, row.id);
+        await deleteRow(effectivePage, row.id);
       } catch (error) {
         setNotice(
           error instanceof Error
@@ -459,22 +496,22 @@ export default function AdminApp() {
       updateRows((current) => {
         const next = {
           ...current,
-          [activePage]: (current[activePage] ?? []).filter(
+          [effectivePage]: (current[effectivePage] ?? []).filter(
             (item) => item.id !== row.id,
           ),
         };
-        if (activePage === "vehicles") {
+        if (effectivePage === "vehicles") {
           next.units = syncVehicleUnits(current.units ?? [], next.vehicles ?? [], [
             row.vehicle,
           ]);
         }
-        if (activePage === "sales") {
+        if (effectivePage === "sales") {
           next.customers = syncCustomerPurchases(
             current.customers ?? [],
             next.sales ?? [],
           );
         }
-        if (activePage !== "activity")
+        if (effectivePage !== "activity")
           next.activity = [activityEntry, ...(current.activity ?? [])];
         return next;
       });
@@ -497,6 +534,8 @@ export default function AdminApp() {
           setUserStaffId(user.id ?? "");
           setUserName(user.name);
           setUserRole(user.role);
+          setUserDepartment(user.department);
+          setActivePage(defaultPageForDepartment(user.department));
           setSignedIn(true);
           setNotice(`Welcome, ${user.name}.`);
         }}
@@ -507,7 +546,8 @@ export default function AdminApp() {
   return (
     <main className="app-shell">
       <Sidebar
-        activePage={activePage}
+        activePage={effectivePage}
+        department={userDepartment}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onNavigate={navigate}
@@ -515,13 +555,15 @@ export default function AdminApp() {
 
       <section className="main-column">
         <Topbar
-          pageTitle={activePage === "overview" ? "Overview" : (config?.title ?? "")}
+          pageTitle={effectivePage === "overview" ? "Overview" : (config?.title ?? "")}
           sidebarOpen={sidebarOpen}
           pendingNotifications={pendingNotifications}
           theme={theme}
           profileInitials={profileInitials}
           profileName={profileName}
           userRole={userRole}
+          userDepartment={userDepartment}
+          onSwitchDemoDepartment={!live ? switchDemoDepartment : undefined}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
           onNotify={() => {
             const parts: string[] = [];
@@ -548,7 +590,7 @@ export default function AdminApp() {
         />
 
         <div className="content-area">
-          {activePage === "overview" ? (
+          {effectivePage === "overview" ? (
             <Dashboard
               onNavigate={navigate}
               onExportInventory={exportInventory}
@@ -571,7 +613,7 @@ export default function AdminApp() {
                   <h1>{config.title}</h1>
                   <p>{config.description}</p>
                 </div>
-                {config.actionLabel && !isReadOnlyActivity && (
+                {config.actionLabel && !isReadOnlyPage && (
                   <button
                     className="button button-primary cta-pill"
                     type="button"
@@ -587,7 +629,7 @@ export default function AdminApp() {
                   </button>
                 )}
               </div>
-              {activePage === "reports" ? (
+              {effectivePage === "reports" ? (
                 <Reports
                   onNavigate={navigate}
                   onExportRows={exportPageRows}
@@ -600,7 +642,7 @@ export default function AdminApp() {
               ) : (
                 <>
                   <RecordSummary
-                    page={activePage}
+                    page={effectivePage}
                     config={config}
                     rows={currentRows}
                   />
@@ -609,7 +651,12 @@ export default function AdminApp() {
                       <div className="records-toolbar">
                         <div className="record-table-heading">
                           <h2>{config.tableTitle ?? config.title}</h2>
-                          <span>{visibleRows.length} records</span>
+                          <span>
+                            {visibleRows.length} records
+                            {isReadOnlyPage && effectivePage !== "activity"
+                              ? " · View only"
+                              : ""}
+                          </span>
                         </div>
                         <div className="table-tools">
                           <label className="table-search">
@@ -649,10 +696,10 @@ export default function AdminApp() {
                         </div>
                       </div>
                       <RecordTable
-                        key={`${activePage}-${safePage}-${search}-${statusFilter}`}
+                        key={`${effectivePage}-${safePage}-${search}-${statusFilter}`}
                         config={config}
                         rows={pageRows}
-                        readOnly={isReadOnlyActivity}
+                        readOnly={isReadOnlyPage}
                         canDelete={canDeleteRow}
                         onEdit={(row) => {
                           setEditingRow(row);
@@ -692,7 +739,7 @@ export default function AdminApp() {
                     </div>
                   </div>
                   <RecordInsights
-                    page={activePage}
+                    page={effectivePage}
                     rows={currentRows}
                     activityRows={rows.activity ?? []}
                   />
@@ -703,13 +750,13 @@ export default function AdminApp() {
         </div>
       </section>
 
-      {dialogOpen && config && (
+      {dialogOpen && !isReadOnlyPage && config && (
         <RecordDialog
           config={config}
           row={editingRow}
           canDelete={editingRow ? canDeleteRow(editingRow) : true}
           deleteBlockedReason={
-            activePage === "staff" && editingRow && !canDeleteRow(editingRow)
+            effectivePage === "staff" && editingRow && !canDeleteRow(editingRow)
               ? "Active signed-in staff account cannot be deleted."
               : undefined
           }

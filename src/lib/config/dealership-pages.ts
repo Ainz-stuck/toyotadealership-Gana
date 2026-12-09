@@ -292,8 +292,8 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
       {
         key: "department",
         label: "Department",
-        placeholder: "Sales, service...",
-        required: false,
+        placeholder: "Select department",
+        options: ["Management", "Sales", "Inventory", "Service"],
       },
     ],
     statusKey: "status",

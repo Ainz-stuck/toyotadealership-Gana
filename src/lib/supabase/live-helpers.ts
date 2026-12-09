@@ -453,13 +453,22 @@ export function buildLiveMaps(
         status: str(r.status),
         lastActive: fmt(optStr(r.last_active)),
       }),
-      to: (v) => ({
-        full_name: v.staff,
-        email: (v.email ?? "").trim().toLowerCase(),
-        role: v.role || "Sales advisor",
-        department: v.department || null,
-        status: v.status,
-      }),
+      to: (v) => {
+        // shortcut: mirrors resolveDepartment in roles.ts so node --experimental-strip-types --test can import without extensionless relative imports; unify when Node and tsconfig share .ts extensions.
+        const rawDept = (v.department ?? "").trim().toLowerCase();
+        const dept =
+          (["Management", "Sales", "Inventory", "Service"] as const).find(
+            (d) => d.toLowerCase() === rawDept,
+          ) ?? "Sales";
+        return {
+          full_name: v.staff,
+          email: (v.email ?? "").trim().toLowerCase(),
+          role: v.role || "Sales advisor",
+          department: dept,
+          access_level: dept === "Management" ? "admin" : "staff",
+          status: v.status,
+        };
+      },
     },
     activity: {
       table: "activity_log",

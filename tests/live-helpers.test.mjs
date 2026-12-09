@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pageConfig } from "../src/lib/config/dealership-pages.ts";
+import {
+  canReadPage,
+  canWritePage,
+  defaultPageForDepartment,
+  DEPARTMENTS,
+  readablePagesForDepartment,
+  resolveDepartment,
+} from "../src/lib/config/roles.ts";
 import { initialRows } from "../src/lib/data/demo-seed.ts";
 import {
   buildLiveMaps,
@@ -237,7 +245,8 @@ test("live mappers define explicit column projections and omit staff user_id", (
   );
   assert.equal(staffPayload.email, "ana@toyota.ph");
   assert.equal(staffPayload.role, "Sales advisor");
-  assert.equal(staffPayload.department, null);
+  assert.equal(staffPayload.department, "Sales");
+  assert.equal(staffPayload.access_level, "staff");
 
   const tdRow = maps["test-drives"].from(
     {
@@ -404,5 +413,51 @@ test("demo seed includes all 35 Customer Portal vehicles and units with unique s
   assert.deepEqual(
     units.map((u) => u.model),
     vehicles.map((v) => v.vehicle),
+  );
+});
+
+test("department roles enforce page visibility, write boundaries, and admin overview", () => {
+  assert.equal(resolveDepartment(null, "admin", "Sales advisor"), "Management");
+  assert.equal(resolveDepartment(" inventory ", "staff", ""), "Inventory");
+  assert.equal(resolveDepartment(null, "staff", "Service advisor"), "Service");
+
+  assert.equal(defaultPageForDepartment("Management"), "overview");
+  assert.equal(defaultPageForDepartment("Sales"), "sales");
+  assert.equal(defaultPageForDepartment("Inventory"), "units");
+  assert.equal(defaultPageForDepartment("Service"), "inquiries-services");
+
+  assert.equal(canReadPage("Management", "overview"), true);
+  assert.equal(canReadPage("Management", "staff"), true);
+  assert.equal(canWritePage("Management", "staff", true), true);
+  assert.equal(canWritePage("Management", "activity", true), false);
+
+  assert.equal(canReadPage("Sales", "overview"), false);
+  assert.equal(canReadPage("Sales", "sales"), true);
+  assert.equal(canWritePage("Sales", "sales", true), true);
+  assert.equal(canReadPage("Sales", "vehicles"), true);
+  assert.equal(canWritePage("Sales", "vehicles", true), false);
+
+  assert.equal(canReadPage("Inventory", "units"), true);
+  assert.equal(canWritePage("Inventory", "units", true), true);
+  assert.equal(canReadPage("Inventory", "sales"), false);
+
+  assert.equal(canReadPage("Service", "inquiries-services"), true);
+  assert.equal(canWritePage("Service", "inquiries-services", true), true);
+  assert.equal(canReadPage("Service", "customers"), true);
+  assert.equal(canWritePage("Service", "customers", true), false);
+
+  assert.deepEqual(readablePagesForDepartment("Inventory"), ["units", "vehicles"]);
+
+  const deptField = pageConfig.staff?.fields.find((f) => f.key === "department");
+  assert.deepEqual(deptField?.options, [...DEPARTMENTS]);
+
+  const maps = buildLiveMaps((n) => String(n ?? ""));
+  assert.equal(
+    maps.staff.to({ staff: "Alex", email: "A@B.COM", role: "Owner", department: "Management", status: "Active" }, true).access_level,
+    "admin",
+  );
+  assert.equal(
+    maps.staff.to({ staff: "Casey", email: "c@b.com", role: "Inventory specialist", department: "Inventory", status: "Active" }, true).access_level,
+    "staff",
   );
 });

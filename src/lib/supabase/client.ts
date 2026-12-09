@@ -4,11 +4,17 @@ import {
   type RealtimeChannel,
 } from "@supabase/supabase-js";
 import { formatMoney } from "@/lib/config/format";
+import {
+  readablePagesForDepartment,
+  resolveDepartment,
+  type Department,
+} from "@/lib/config/roles";
 import { resolveAuthMode } from "@/lib/supabase/auth-mode";
 import {
   buildLiveMaps,
   isMissingTableError,
   mutateLiveRow,
+  optStr,
   removeLiveRow,
   verifyStaffSignIn,
   ymd,
@@ -32,6 +38,7 @@ const maps = buildLiveMaps(money);
 // ---------- store (same shape the UI already subscribes to) ----------
 const ACTIVITY_LIMIT = 500;
 let sessionVersion = 0;
+let activeDepartment: Department = "Management";
 let rawByPage: Partial<Record<PageKey, RawRow[]>> = {};
 let rows: Rows = {};
 let missingInquiriesTable = false;
@@ -84,9 +91,16 @@ async function fetchPage(page: PageKey) {
   return (res.data ?? []) as unknown as RawRow[];
 }
 
-export async function refreshRows(onlyPages?: PageKey[]) {
+export async function refreshRows(
+  onlyPages?: PageKey[],
+  department: Department = activeDepartment,
+) {
   const version = sessionVersion;
-  const pages = onlyPages ?? (Object.keys(maps) as PageKey[]);
+  const allowedPages = readablePagesForDepartment(department);
+  const pages = onlyPages
+    ? onlyPages.filter((page) => allowedPages.includes(page))
+    : allowedPages;
+  if (!pages.length) return;
   const raw = await Promise.all(pages.map(fetchPage));
   if (version !== sessionVersion) return;
   pages.forEach((p, i) => {
@@ -110,10 +124,12 @@ const queue = (page: PageKey) => {
     refreshRows(pages).catch(console.error);
   }, 300);
 };
-async function startLive() {
+async function startLive(department: Department) {
+  activeDepartment = department;
   sessionVersion += 1;
-  await refreshRows();
+  await refreshRows(undefined, department);
   if (channel) return;
+  const allowedPages = readablePagesForDepartment(department);
   let c = sb!.channel("admin-live");
   const tablePages: [string, PageKey][] = [
     ["test_drives", "test-drives"],
@@ -126,6 +142,7 @@ async function startLive() {
     ["inquiries_services", "inquiries-services"],
   ];
   for (const [table, page] of tablePages) {
+    if (!allowedPages.includes(page)) continue;
     c = c.on(
       "postgres_changes",
       { event: "*", schema: "public", table },
@@ -183,6 +200,7 @@ export type StaffUser = {
   id?: string;
   name: string;
   role: string;
+  department: Department;
   lastActive?: string | null;
 };
 async function currentStaff(): Promise<StaffUser | null> {
@@ -192,19 +210,24 @@ async function currentStaff(): Promise<StaffUser | null> {
   if (!u.user) return null;
   const { data, error } = await sb!
     .from("staff")
-    .select("id, full_name, role, last_active")
+    .select("id, full_name, role, department, access_level, last_active")
     .eq("user_id", u.user.id)
     .eq("status", "Active")
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data
-    ? {
-        id: String(data.id),
-        name: data.full_name as string,
-        role: data.role as string,
-        lastActive: typeof data.last_active === "string" ? data.last_active : null,
-      }
-    : null;
+  if (!data) return null;
+  const role = String(data.role ?? "");
+  return {
+    id: String(data.id),
+    name: String(data.full_name ?? ""),
+    role,
+    department: resolveDepartment(
+      optStr(data.department),
+      optStr(data.access_level),
+      role,
+    ),
+    lastActive: typeof data.last_active === "string" ? data.last_active : null,
+  };
 }
 export async function staffSignIn(
   email: string,
@@ -212,21 +235,19 @@ export async function staffSignIn(
 ): Promise<StaffUser> {
   const { error } = await sb!.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
+  let signedStaff: StaffUser | null = null;
   return verifyStaffSignIn(
     async () => {
-      const staff = await currentStaff();
-      if (staff?.id && staff.lastActive?.slice(0, 10) !== ymd(new Date())) {
-        const { error: activeError } = await sb!
-          .from("staff")
-          .update({ last_active: new Date().toISOString() })
-          .eq("id", staff.id);
+      signedStaff = await currentStaff();
+      if (signedStaff?.id && signedStaff.lastActive?.slice(0, 10) !== ymd(new Date())) {
+        const { error: activeError } = await sb!.rpc("touch_staff_last_active");
         if (activeError) {
           console.error("Could not update staff activity timestamp.", activeError);
         }
       }
-      return staff;
+      return signedStaff;
     },
-    startLive,
+    () => startLive(signedStaff?.department ?? "Sales"),
     () => sb!.auth.signOut(),
   );
 }
@@ -238,11 +259,12 @@ export async function restoreStaff(): Promise<StaffUser | null> {
     if (error) throw new Error(error.message);
     return null;
   }
-  await startLive();
+  await startLive(staff.department);
   return staff;
 }
 export async function signOutStaff() {
   if (!sb) return;
+  activeDepartment = "Management";
   sessionVersion += 1;
   clearTimeout(timer);
   pendingPages.clear();
