@@ -562,9 +562,32 @@ test("3-year sales dataset covers 2024, 2025, and 2026 in demo seed and SQL migr
 
   const demo2025 = demoSales.filter((s) => s.date.endsWith("2025"));
   assert.equal(demo2025.length, 48);
-  const demo2025Refs = new Set(demo2025.map((s) => s.reference));
+  const demo2025ByRef = new Map(demo2025.map((s) => [s.reference, s]));
   for (const row of sql2025Sales) {
-    assert.ok(demo2025Refs.has(row.reference), `Missing ${row.reference} in demo-seed.ts`);
+    const match = demo2025ByRef.get(row.reference);
+    assert.ok(match, `Missing ${row.reference} in demo-seed.ts`);
+    assert.deepEqual(
+      {
+        customer: match.customer,
+        vehicle: match.vehicle,
+        date: toIso(match.date),
+        status: match.status,
+        amount: num(match.amount),
+      },
+      {
+        customer: row.customer_name,
+        vehicle: row.vehicle_name,
+        date: row.sale_date,
+        status: row.status,
+        amount: row.amount,
+      },
+    );
   }
   assert.equal(new Set(demoSales.map((s) => s.reference)).size, demoSales.length);
+
+  for (const buyer of demoCustomers.filter((c) => /^c(6|7|8|9|10|11|12)$/.test(c.id))) {
+    assert.ok(buyer.lastVisit.endsWith("2025"), `Expected ${buyer.customer} lastVisit in 2025`);
+  }
+  const saleDateField = pageConfig.sales?.fields.find((f) => f.key === "date");
+  assert.notEqual(saleDateField?.required, false);
 });

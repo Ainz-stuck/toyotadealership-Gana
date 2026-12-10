@@ -9,14 +9,7 @@ declare
     {"first_name":"Lorenzo","last_name":"Bautista","email":"lorenzo.bautista@email.com","city":"Ortigas","province":"Metro Manila","status":"Active","last_visit":"2025-11-29"},
     {"first_name":"Camille","last_name":"Ocampo","email":"camille.ocampo@email.com","city":"Iloilo City","province":"Iloilo","status":"Active","last_visit":"2025-11-17"},
     {"first_name":"Enrique","last_name":"Tan","email":"enrique.tan@email.com","city":"San Juan","province":"Metro Manila","status":"Active","last_visit":"2025-10-18"},
-    {"first_name":"Nadine","last_name":"Soriano","email":"nadine.soriano@email.com","city":"Santa Rosa","province":"Laguna","status":"Follow-up","last_visit":"2025-09-27"},
-    {"first_name":"Miguel","last_name":"Santos","email":"miguel.santos@email.com","city":"Makati","province":"Metro Manila","status":"Active","last_visit":"2024-11-18"},
-    {"first_name":"Carla","last_name":"Mendoza","email":"carla.mendoza@email.com","city":"Quezon City","province":"Metro Manila","status":"Active","last_visit":"2024-12-09"},
-    {"first_name":"Rafael","last_name":"Villanueva","email":"rafael.villanueva@email.com","city":"Pasig","province":"Metro Manila","status":"Active","last_visit":"2024-10-22"},
-    {"first_name":"Beatrice","last_name":"Lim","email":"beatrice.lim@email.com","city":"BGC","province":"Metro Manila","status":"Active","last_visit":"2024-12-16"},
-    {"first_name":"Gabriel","last_name":"Torres","email":"gabriel.torres@email.com","city":"Alabang","province":"Metro Manila","status":"Follow-up","last_visit":"2024-09-14"},
-    {"first_name":"Hannah","last_name":"Aquino","email":"hannah.aquino@email.com","city":"Cebu City","province":"Cebu","status":"Active","last_visit":"2024-11-28"},
-    {"first_name":"Jerome","last_name":"Navarro","email":"jerome.navarro@email.com","city":"Davao City","province":"Davao del Sur","status":"Active","last_visit":"2024-12-21"}
+    {"first_name":"Nadine","last_name":"Soriano","email":"nadine.soriano@email.com","city":"Santa Rosa","province":"Laguna","status":"Follow-up","last_visit":"2025-09-27"}
   ]'::jsonb;
 
   sales_2025_extra constant jsonb := '[
@@ -46,7 +39,7 @@ declare
     {"reference":"SO-2525","customer_name":"Nadine Soriano","customer_email":"nadine.soriano@email.com","vehicle_name":"Vios","sale_date":"2025-01-15","status":"Completed","amount":898000}
   ]'::jsonb;
 begin
-  -- 1. Seed 2025 buyers (plus 2024 historical fallback) without altering existing customer records
+  -- 1. Seed new 2025 buyers without altering existing customer records
   insert into public.customers (
     first_name, last_name, email, city, province, status, source, last_visit
   )
@@ -86,6 +79,18 @@ begin
     reference text, customer_name text, customer_email text, vehicle_name text, sale_date date, status text, amount numeric
   )
   on conflict (reference) do nothing;
+
+  -- 3. Advance last_visit for repeat buyers whose 2025 purchases are newer
+  with latest_visits as (
+    select lower(customer_email) as email, max(sale_date) as max_date
+    from jsonb_to_recordset(sales_2025_extra) as d(customer_email text, sale_date date)
+    group by lower(customer_email)
+  )
+  update public.customers c
+  set last_visit = greatest(coalesce(c.last_visit, lv.max_date), lv.max_date)
+  from latest_visits lv
+  where lower(btrim(coalesce(c.email, ''))) = lv.email
+    and c.last_visit is distinct from greatest(coalesce(c.last_visit, lv.max_date), lv.max_date);
 end;
 $$;
 

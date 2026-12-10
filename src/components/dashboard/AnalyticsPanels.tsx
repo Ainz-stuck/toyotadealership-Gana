@@ -150,12 +150,12 @@ export function TopModelsCard({
         : title;
   const dynamicSubtitle = breakdown
     ? productSlice.vehicle
-      ? "Filtered to selected vehicle trim"
+      ? "Non-cancelled sales · filtered to selected trim"
       : productSlice.model
-        ? "Click a trim to scope to exact vehicle"
+        ? "Non-cancelled sales · click a trim to filter"
         : productSlice.category
-          ? "Click a model line to drill down"
-          : "Click a body type to drill into models"
+          ? "Non-cancelled sales · click a model line to drill down"
+          : "Non-cancelled sales · click a body type to drill into models"
     : subtitle;
   const canRollUp = Boolean(
     onRollUpProduct &&

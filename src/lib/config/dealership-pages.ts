@@ -253,7 +253,6 @@ export const pageConfig: Partial<Record<PageKey, PageConfig>> = {
         label: "Sale date",
         placeholder: "e.g. Nov 28, 2026",
         type: "date",
-        required: false,
       },
       { key: "amount", label: "Sale amount", placeholder: "e.g. 34,250" },
     ],
