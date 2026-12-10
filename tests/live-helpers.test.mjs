@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { pageConfig } from "../src/lib/config/dealership-pages.ts";
+import { navigation, pageConfig } from "../src/lib/config/dealership-pages.ts";
 import {
   canReadPage,
   canWritePage,
@@ -466,4 +467,40 @@ test("department roles enforce page visibility, write boundaries, and admin over
   assert.match(staffSelfEditError(true, "Suspended", "Management"), /deactivated/);
   assert.match(staffSelfEditError(true, "Active", "Sales"), /Management/);
   assert.equal(staffSelfEditError(false, "Suspended", "Sales"), "");
+
+  for (const navItem of navigation.flatMap((g) => g.items)) {
+    assert.equal(canReadPage("Management", navItem.key), true);
+  }
+  for (const dept of DEPARTMENTS) {
+    const landing = defaultPageForDepartment(dept);
+    assert.equal(canReadPage(dept, landing), true);
+    assert.equal(canWritePage(dept, landing, true), dept !== "Management");
+  }
+});
+
+test("SQL restore migration lineup and RLS invariants stay in sync with app config", () => {
+  const restoreSql = readFileSync(
+    new URL("../supabase/migrations/20261211_restore_35_customer_vehicles.sql", import.meta.url),
+    "utf8",
+  );
+  const lineupMatch = restoreSql.match(/lineup constant jsonb := '(\[[\s\S]*?\])'::jsonb;/);
+  assert.ok(lineupMatch, "20261211 migration must define the JSON lineup constant");
+  const sqlLineup = JSON.parse(lineupMatch[1]);
+  const demoVehicles = initialRows.vehicles ?? [];
+  assert.equal(sqlLineup.length, demoVehicles.length);
+  assert.deepEqual(
+    sqlLineup.map((row) => [row.model, String(row.year), row.category]),
+    demoVehicles.map((row) => [row.vehicle, row.year, row.type]),
+  );
+  assert.match(restoreSql, /create trigger sync_vehicle_to_units/);
+  assert.match(restoreSql, /create index if not exists vehicles_model_lower_idx/);
+  assert.match(restoreSql, /create unique index if not exists units_model_lower_key/);
+
+  const rlsSql = readFileSync(
+    new URL("../supabase/migrations/20261210_role_based_rls.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(rlsSql, /create trigger protect_staff_identity/);
+  assert.match(rlsSql, /status = 'Active' and department = 'Management'/);
+  assert.match(rlsSql, /create or replace function public\.touch_staff_last_active/);
 });
