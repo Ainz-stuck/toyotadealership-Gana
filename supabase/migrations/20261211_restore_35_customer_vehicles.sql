@@ -4,6 +4,57 @@
 -- Safe to run repeatedly in Supabase SQL Editor.
 
 create schema if not exists private;
+create sequence if not exists private.vehicle_stock_seq start with 2601;
+
+create or replace function private.next_vehicle_stock_no()
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  candidate text;
+begin
+  loop
+    candidate := 'TY-' || lpad(nextval('private.vehicle_stock_seq')::text, 4, '0');
+    exit when not exists (
+      select 1
+      from public.vehicles v
+      where lower(btrim(coalesce(v.stock_no, ''))) = lower(candidate)
+    );
+  end loop;
+  return candidate;
+end;
+$$;
+
+create or replace function private.tg_assign_vehicle_stock_no()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(btrim(new.stock_no), '') = '' then
+    if tg_op = 'UPDATE' and coalesce(btrim(old.stock_no), '') <> '' then
+      new.stock_no := btrim(old.stock_no);
+    else
+      new.stock_no := private.next_vehicle_stock_no();
+    end if;
+  else
+    new.stock_no := btrim(new.stock_no);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists assign_vehicle_stock_no on public.vehicles;
+create trigger assign_vehicle_stock_no
+  before insert or update on public.vehicles
+  for each row
+  execute function private.tg_assign_vehicle_stock_no();
+
+revoke all on function private.next_vehicle_stock_no() from public, anon, authenticated;
+revoke all on function private.tg_assign_vehicle_stock_no() from public, anon, authenticated;
 
 -- 0. Deduplicate public.units before creating the unique expression index for ON CONFLICT
 delete from public.units u
@@ -209,12 +260,10 @@ begin
       and coalesce(btrim(v.model), '') <> ''
   );
 
-  -- Backfill blank stock numbers when sequence helper is installed
-  if to_regprocedure('private.next_vehicle_stock_no()') is not null then
-    update public.vehicles
-    set stock_no = private.next_vehicle_stock_no()
-    where coalesce(btrim(stock_no), '') = '';
-  end if;
+  -- Backfill any blank stock numbers using sequence helper above
+  update public.vehicles
+  set stock_no = private.next_vehicle_stock_no()
+  where coalesce(btrim(stock_no), '') = '';
 
   -- Keep strictly one published Available/Reserved row for each of the 35 lineup models
   select array_agg(picked.id)
@@ -276,6 +325,7 @@ grant select on public.public_vehicles to anon, authenticated;
 -- Verification summary
 select
   count(*)::int as total_vehicles,
+  count(*) filter (where coalesce(btrim(stock_no), '') <> '')::int as vehicles_with_stock,
   count(*) filter (where status = 'Available')::int as available_count,
   count(*) filter (where status = 'Reserved')::int as reserved_count,
   count(*) filter (where status = 'In service')::int as in_service_count,

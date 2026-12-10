@@ -492,6 +492,8 @@ test("SQL restore migration lineup and RLS invariants stay in sync with app conf
     sqlLineup.map((row) => [row.model, String(row.year), row.category]),
     demoVehicles.map((row) => [row.vehicle, row.year, row.type]),
   );
+  assert.match(restoreSql, /create sequence if not exists private\.vehicle_stock_seq/);
+  assert.match(restoreSql, /create trigger assign_vehicle_stock_no/);
   assert.match(restoreSql, /create trigger sync_vehicle_to_units/);
   assert.match(restoreSql, /create index if not exists vehicles_model_lower_idx/);
   assert.match(restoreSql, /create unique index if not exists units_model_lower_key/);
@@ -502,6 +504,7 @@ test("SQL restore migration lineup and RLS invariants stay in sync with app conf
     "utf8",
   );
   assert.match(rlsSql, /create trigger protect_staff_identity/);
+  assert.match(rlsSql, /drop policy if exists "staff full access"/);
   assert.match(rlsSql, /status = 'Active' and department = 'Management'/);
   assert.match(rlsSql, /create or replace function public\.touch_staff_last_active/);
 });
