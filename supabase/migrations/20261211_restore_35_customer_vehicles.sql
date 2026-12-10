@@ -5,6 +5,32 @@
 
 create schema if not exists private;
 
+-- 0. Deduplicate public.units before creating the unique expression index for ON CONFLICT
+delete from public.units u
+where coalesce(btrim(u.model), '') = ''
+  or exists (
+    select 1
+    from (
+      select distinct on (lower(btrim(model)))
+        id as keep_id,
+        lower(btrim(model)) as model_key
+      from public.units
+      where coalesce(btrim(model), '') <> ''
+      order by lower(btrim(model)), updated_at desc nulls last, id asc
+    ) k
+    where k.model_key = lower(btrim(u.model))
+      and u.id <> k.keep_id
+  );
+
+create index if not exists vehicles_model_lower_idx
+  on public.vehicles (lower(btrim(model)))
+  where coalesce(btrim(model), '') <> '';
+
+create unique index if not exists units_model_lower_key
+  on public.units (lower(btrim(model)))
+  where coalesce(btrim(model), '') <> '';
+
+-- 1. Continuous vehicles <-> units sync helper and trigger (expression-matched for index use + atomic ON CONFLICT)
 create or replace function private.sync_unit_for_model(target_model text)
 returns void
 language plpgsql
@@ -32,11 +58,13 @@ begin
     count(*) filter (where lower(coalesce(v.status, '')) = 'reserved')::int
   into cnt, yr, avail, res
   from public.vehicles v
-  where lower(btrim(coalesce(v.model, ''))) = lower(clean_model);
+  where lower(btrim(v.model)) = lower(clean_model)
+    and coalesce(btrim(v.model), '') <> '';
 
   if cnt = 0 then
     delete from public.units u
-    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model);
+    where lower(btrim(u.model)) = lower(clean_model)
+      and coalesce(btrim(u.model), '') <> '';
     return;
   end if;
 
@@ -46,29 +74,20 @@ begin
     else 'On order'
   end;
 
-  if exists (
-    select 1
-    from public.units u
-    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
-  ) then
-    update public.units u
-    set
-      year = yr,
-      available = avail,
-      reserved = res,
-      status = unit_status,
-      updated_at = now()
-    where lower(btrim(coalesce(u.model, ''))) = lower(clean_model)
-      and (
-        u.year is distinct from yr
-        or u.available is distinct from avail
-        or u.reserved is distinct from res
-        or u.status is distinct from unit_status
-      );
-  else
-    insert into public.units (model, year, available, reserved, status)
-    values (clean_model, yr, avail, res, unit_status);
-  end if;
+  insert into public.units (model, year, available, reserved, status)
+  values (clean_model, yr, avail, res, unit_status)
+  on conflict ((lower(btrim(model)))) where coalesce(btrim(model), '') <> ''
+  do update set
+    year = excluded.year,
+    available = excluded.available,
+    reserved = excluded.reserved,
+    status = excluded.status,
+    updated_at = now()
+  where
+    public.units.year is distinct from excluded.year
+    or public.units.available is distinct from excluded.available
+    or public.units.reserved is distinct from excluded.reserved
+    or public.units.status is distinct from excluded.status;
 end;
 $$;
 
@@ -109,6 +128,7 @@ create trigger sync_vehicle_to_units
 revoke all on function private.sync_unit_for_model(text) from public, anon, authenticated;
 revoke all on function private.tg_sync_vehicle_to_units() from public, anon, authenticated;
 
+-- 2. Restore, insert, backfill stock_no, prune to exact 35 Customer Portal rows, and sync Inventory
 do $$
 declare
   lineup constant jsonb := '[
@@ -151,16 +171,18 @@ declare
   kept_ids uuid[];
   m record;
 begin
-  -- 1. Restore at most one hidden row per lineup model when no visible row exists
+  -- Restore at most one hidden row per lineup model when no visible row exists
   with candidates as (
     select distinct on (lower(l.model)) v.id
     from jsonb_to_recordset(lineup) as l(model text, category text, year int, price numeric)
     join public.vehicles v
-      on lower(btrim(coalesce(v.model, ''))) = lower(l.model)
+      on lower(btrim(v.model)) = lower(l.model)
+     and coalesce(btrim(v.model), '') <> ''
     where not exists (
       select 1
       from public.vehicles vis
-      where lower(btrim(coalesce(vis.model, ''))) = lower(l.model)
+      where lower(btrim(vis.model)) = lower(l.model)
+        and coalesce(btrim(vis.model), '') <> ''
         and vis.published
         and vis.status in ('Available', 'Reserved')
     )
@@ -176,31 +198,33 @@ begin
   from candidates c
   where v.id = c.id;
 
-  -- 2. Insert any completely missing lineup model as Reserved + published
+  -- Insert any completely missing lineup model as Reserved + published
   insert into public.vehicles (model, category, year, price, status, published)
   select l.model, l.category, l.year, l.price, 'Reserved', true
   from jsonb_to_recordset(lineup) as l(model text, category text, year int, price numeric)
   where not exists (
     select 1
     from public.vehicles v
-    where lower(btrim(coalesce(v.model, ''))) = lower(l.model)
+    where lower(btrim(v.model)) = lower(l.model)
+      and coalesce(btrim(v.model), '') <> ''
   );
 
-  -- 3. Backfill blank stock numbers when sequence helper is installed
+  -- Backfill blank stock numbers when sequence helper is installed
   if to_regprocedure('private.next_vehicle_stock_no()') is not null then
     update public.vehicles
     set stock_no = private.next_vehicle_stock_no()
     where coalesce(btrim(stock_no), '') = '';
   end if;
 
-  -- 4. Keep strictly one published Available/Reserved row for each of the 35 lineup models
+  -- Keep strictly one published Available/Reserved row for each of the 35 lineup models
   select array_agg(picked.id)
   into kept_ids
   from (
     select distinct on (lower(l.model)) v.id
     from jsonb_to_recordset(lineup) as l(model text, category text, year int, price numeric)
     join public.vehicles v
-      on lower(btrim(coalesce(v.model, ''))) = lower(l.model)
+      on lower(btrim(v.model)) = lower(l.model)
+     and coalesce(btrim(v.model), '') <> ''
     where v.published
       and v.status in ('Available', 'Reserved')
     order by
@@ -221,28 +245,15 @@ begin
   delete from public.vehicles v
   where not (v.id = any(kept_ids));
 
-  -- 5. Prune orphan/duplicate units and recompute Inventory counts
+  -- Prune orphan units and recompute Inventory counts across the 35 kept models
   delete from public.units u
-  where not exists (
-    select 1
-    from public.vehicles v
-    where lower(btrim(coalesce(v.model, ''))) = lower(btrim(coalesce(u.model, '')))
-  )
-  or coalesce(btrim(u.model), '') = '';
-
-  delete from public.units u
-  where exists (
-    select 1
-    from (
-      select distinct on (lower(btrim(coalesce(model, '')))) id as keep_id,
-        lower(btrim(coalesce(model, ''))) as model_key
-      from public.units
-      where coalesce(btrim(model), '') <> ''
-      order by lower(btrim(coalesce(model, ''))), updated_at desc nulls last, id asc
-    ) k
-    where k.model_key = lower(btrim(coalesce(u.model, '')))
-      and u.id <> k.keep_id
-  );
+  where coalesce(btrim(u.model), '') = ''
+    or not exists (
+      select 1
+      from public.vehicles v
+      where lower(btrim(v.model)) = lower(btrim(u.model))
+        and coalesce(btrim(v.model), '') <> ''
+    );
 
   for m in (
     select distinct btrim(v.model) as model
@@ -253,14 +264,6 @@ begin
   end loop;
 end;
 $$;
-
-create index if not exists vehicles_model_lower_idx
-  on public.vehicles (lower(btrim(model)))
-  where coalesce(btrim(model), '') <> '';
-
-create unique index if not exists units_model_lower_key
-  on public.units (lower(btrim(model)))
-  where coalesce(btrim(model), '') <> '';
 
 -- Verification summary
 select

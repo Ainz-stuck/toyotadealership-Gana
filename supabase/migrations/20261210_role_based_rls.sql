@@ -4,17 +4,26 @@
 
 create schema if not exists private;
 
--- 1. Normalize public.staff departments, enforce check constraint, and add Inventory slot if missing
-update public.staff
-set department = case
-  when access_level = 'admin' or lower(btrim(coalesce(department, ''))) = 'management' then 'Management'
-  when lower(btrim(coalesce(department, ''))) = 'sales' then 'Sales'
-  when lower(btrim(coalesce(department, ''))) = 'inventory' then 'Inventory'
-  when lower(btrim(coalesce(department, ''))) = 'service' then 'Service'
-  when lower(coalesce(role, '')) ~ 'inventory|stock|unit' then 'Inventory'
-  when lower(coalesce(role, '')) ~ 'service|repair|advisor|mechanic' then 'Service'
-  else 'Sales'
-end;
+-- 1. Normalize public.staff departments (only rows that differ), enforce check constraint, and add Inventory slot if missing
+with normalized as (
+  select
+    id,
+    case
+      when access_level = 'admin' or lower(btrim(coalesce(department, ''))) = 'management' then 'Management'
+      when lower(btrim(coalesce(department, ''))) = 'sales' then 'Sales'
+      when lower(btrim(coalesce(department, ''))) = 'inventory' then 'Inventory'
+      when lower(btrim(coalesce(department, ''))) = 'service' then 'Service'
+      when lower(coalesce(role, '')) ~ 'inventory|stock|unit' then 'Inventory'
+      when lower(coalesce(role, '')) ~ 'service|repair|advisor|mechanic' then 'Service'
+      else 'Sales'
+    end as next_dept
+  from public.staff
+)
+update public.staff s
+set department = n.next_dept
+from normalized n
+where s.id = n.id
+  and s.department is distinct from n.next_dept;
 
 update public.staff
 set access_level = case when department = 'Management' then 'admin' else 'staff' end
