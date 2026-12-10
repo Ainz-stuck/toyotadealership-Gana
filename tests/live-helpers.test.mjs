@@ -530,6 +530,11 @@ test("3-year sales dataset covers 2024, 2025, and 2026 in demo seed and SQL migr
   for (const quarter of q2024) {
     assert.ok(quarter.currentDeals > 0, `Expected 2024 ${quarter.month} deals > 0`);
   }
+  const q2025 = buildTimeDrillSeries(demoSales, { year: 2025 }, now);
+  assert.equal(q2025.length, 4);
+  for (const quarter of q2025) {
+    assert.ok(quarter.currentDeals > 0, `Expected 2025 ${quarter.month} deals > 0`);
+  }
 
   const sql2024 = readFileSync(
     new URL("../supabase/migrations/20261212_seed_2024_sales_datasets.sql", import.meta.url),
@@ -542,4 +547,24 @@ test("3-year sales dataset covers 2024, 2025, and 2026 in demo seed and SQL migr
   assert.equal(new Set(sqlSales.map((r) => r.sale_date.slice(0, 7))).size, 12);
   const demo2024Refs = demoSales.filter((s) => s.date.endsWith("2024")).map((s) => s.reference);
   assert.deepEqual(demo2024Refs, sqlSales.map((r) => r.reference));
+
+  const sql2025 = readFileSync(
+    new URL("../supabase/migrations/20261213_seed_additional_2025_sales_datasets.sql", import.meta.url),
+    "utf8",
+  );
+  const sales2025Match = sql2025.match(/sales_2025_extra constant jsonb := '(\[[\s\S]*?\])'::jsonb;/);
+  assert.ok(sales2025Match, "20261213 migration must define sales_2025_extra JSON constant");
+  const sql2025Sales = JSON.parse(sales2025Match[1]);
+  assert.equal(sql2025Sales.length, 24);
+  assert.equal(new Set(sql2025Sales.map((r) => r.sale_date.slice(0, 7))).size, 12);
+  assert.equal(sql2025Sales.filter((r) => r.status === "Completed").length, 22);
+  assert.equal(sql2025Sales.filter((r) => r.status === "Cancelled").length, 2);
+
+  const demo2025 = demoSales.filter((s) => s.date.endsWith("2025"));
+  assert.equal(demo2025.length, 48);
+  const demo2025Refs = new Set(demo2025.map((s) => s.reference));
+  for (const row of sql2025Sales) {
+    assert.ok(demo2025Refs.has(row.reference), `Missing ${row.reference} in demo-seed.ts`);
+  }
+  assert.equal(new Set(demoSales.map((s) => s.reference)).size, demoSales.length);
 });
