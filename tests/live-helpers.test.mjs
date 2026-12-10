@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { buildTimeDrillSeries } from "../src/lib/analytics/sales-series.ts";
 import { navigation, pageConfig } from "../src/lib/config/dealership-pages.ts";
 import {
   canReadPage,
@@ -507,4 +508,38 @@ test("SQL restore migration lineup and RLS invariants stay in sync with app conf
   assert.match(rlsSql, /drop policy if exists "staff full access"/);
   assert.match(rlsSql, /status = 'Active' and department = 'Management'/);
   assert.match(rlsSql, /create or replace function public\.touch_staff_last_active/);
+});
+
+test("3-year sales dataset covers 2024, 2025, and 2026 in demo seed and SQL migration", () => {
+  const demoSales = initialRows.sales ?? [];
+  const demoCustomers = initialRows.customers ?? [];
+  assert.deepEqual(
+    demoCustomers,
+    syncCustomerPurchases(demoCustomers, demoSales),
+  );
+
+  const now = new Date(2026, 11, 11);
+  const years = buildTimeDrillSeries(demoSales, {}, now);
+  assert.deepEqual(years.map((y) => y.month), ["2024", "2025", "2026"]);
+  for (const yearPoint of years) {
+    assert.ok(yearPoint.currentRevenue > 0, `Expected ${yearPoint.month} revenue > 0`);
+    assert.ok(yearPoint.currentDeals > 0, `Expected ${yearPoint.month} deals > 0`);
+  }
+  const q2024 = buildTimeDrillSeries(demoSales, { year: 2024 }, now);
+  assert.equal(q2024.length, 4);
+  for (const quarter of q2024) {
+    assert.ok(quarter.currentDeals > 0, `Expected 2024 ${quarter.month} deals > 0`);
+  }
+
+  const sql2024 = readFileSync(
+    new URL("../supabase/migrations/20261212_seed_2024_sales_datasets.sql", import.meta.url),
+    "utf8",
+  );
+  const salesMatch = sql2024.match(/sales_2024 constant jsonb := '(\[[\s\S]*?\])'::jsonb;/);
+  assert.ok(salesMatch, "20261212 migration must define sales_2024 JSON constant");
+  const sqlSales = JSON.parse(salesMatch[1]);
+  assert.equal(sqlSales.length, 30);
+  assert.equal(new Set(sqlSales.map((r) => r.sale_date.slice(0, 7))).size, 12);
+  const demo2024Refs = demoSales.filter((s) => s.date.endsWith("2024")).map((s) => s.reference);
+  assert.deepEqual(demo2024Refs, sqlSales.map((r) => r.reference));
 });

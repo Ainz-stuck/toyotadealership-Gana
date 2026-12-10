@@ -53,6 +53,99 @@ const customerLineup: readonly [
   ["Zenix", "MPV", 2026, 1676000, "Reserved"],
 ];
 
+const historicalBuyers: readonly [
+  id: string,
+  customer: string,
+  contact: string,
+  location: string,
+  status: string,
+  lastVisit: string,
+][] = [
+  ["c6", "Miguel Santos", "miguel.santos@email.com", "Makati, Metro Manila", "Active", "Nov 18, 2024"],
+  ["c7", "Carla Mendoza", "carla.mendoza@email.com", "Quezon City, Metro Manila", "Active", "Dec 9, 2024"],
+  ["c8", "Rafael Villanueva", "rafael.villanueva@email.com", "Pasig, Metro Manila", "Active", "Oct 22, 2024"],
+  ["c9", "Beatrice Lim", "beatrice.lim@email.com", "BGC, Metro Manila", "Active", "Dec 16, 2024"],
+  ["c10", "Gabriel Torres", "gabriel.torres@email.com", "Alabang, Metro Manila", "Follow-up", "Sep 14, 2024"],
+  ["c11", "Hannah Aquino", "hannah.aquino@email.com", "Cebu City, Cebu", "Active", "Nov 28, 2024"],
+  ["c12", "Jerome Navarro", "jerome.navarro@email.com", "Davao City, Davao del Sur", "Active", "Dec 21, 2024"],
+];
+
+// Compact 2025 + 2024 historical deals matching 20261212_seed_2024_sales_datasets.sql
+const historicalSales: readonly [
+  reference: string,
+  customer: string,
+  vehicle: string,
+  date: string,
+  status: "Completed" | "Cancelled",
+  amount: number,
+][] = [
+  // 2025 (Jan-Dec)
+  ["SO-2524", "Jerome Navarro", "Land Cruiser", "Dec 19, 2025", "Completed", 5773000],
+  ["SO-2523", "Beatrice Lim", "Fortuner", "Dec 8, 2025", "Completed", 2298000],
+  ["SO-2522", "Carla Mendoza", "RAV4", "Nov 24, 2025", "Completed", 2183000],
+  ["SO-2521", "Hannah Aquino", "Hiace", "Nov 11, 2025", "Completed", 2398000],
+  ["SO-2520", "Miguel Santos", "Camry", "Oct 27, 2025", "Completed", 2677000],
+  ["SO-2519", "Rafael Villanueva", "Zenix", "Oct 12, 2025", "Completed", 1676000],
+  ["SO-2518", "Gabriel Torres", "Corolla Cross", "Sep 23, 2025", "Completed", 1698000],
+  ["SO-2517", "Carla Mendoza", "Innova", "Sep 9, 2025", "Completed", 1398000],
+  ["SO-2516", "Beatrice Lim", "Fortuner GR-S", "Aug 25, 2025", "Completed", 2650000],
+  ["SO-2515", "Jerome Navarro", "Hilux", "Aug 10, 2025", "Completed", 1598000],
+  ["SO-2514", "Hannah Aquino", "Urban Cruiser", "Jul 26, 2025", "Completed", 2135000],
+  ["SO-2513", "Miguel Santos", "Yaris Cross", "Jul 11, 2025", "Cancelled", 1398000],
+  ["SO-2512", "Rafael Villanueva", "GL Grandia", "Jun 22, 2025", "Completed", 2417000],
+  ["SO-2511", "Carla Mendoza", "Veloz", "Jun 7, 2025", "Completed", 1198000],
+  ["SO-2510", "Gabriel Torres", "GR 86", "May 24, 2025", "Completed", 2736000],
+  ["SO-2509", "Beatrice Lim", "Vios", "May 9, 2025", "Completed", 898000],
+  ["SO-2508", "Jerome Navarro", "RAV4", "Apr 21, 2025", "Completed", 2183000],
+  ["SO-2507", "Hannah Aquino", "Corolla Altis", "Apr 6, 2025", "Completed", 1213000],
+  ["SO-2506", "Miguel Santos", "Fortuner", "Mar 19, 2025", "Completed", 2298000],
+  ["SO-2505", "Rafael Villanueva", "Raize", "Mar 4, 2025", "Completed", 818000],
+  ["SO-2504", "Carla Mendoza", "Zenix", "Feb 17, 2025", "Completed", 1676000],
+  ["SO-2503", "Gabriel Torres", "Innova", "Feb 5, 2025", "Cancelled", 1398000],
+  ["SO-2502", "Beatrice Lim", "Camry", "Jan 22, 2025", "Completed", 2677000],
+  ["SO-2501", "Miguel Santos", "Hilux", "Jan 10, 2025", "Completed", 1598000],
+  // 2024 (Jan-Dec)
+  ["SO-2430", "Jerome Navarro", "Fortuner", "Dec 21, 2024", "Completed", 2298000],
+  ["SO-2429", "Beatrice Lim", "RAV4", "Dec 16, 2024", "Completed", 2183000],
+  ["SO-2428", "Carla Mendoza", "Vios", "Dec 9, 2024", "Completed", 898000],
+  ["SO-2427", "Hannah Aquino", "Zenix", "Nov 28, 2024", "Completed", 1676000],
+  ["SO-2426", "Miguel Santos", "Hilux", "Nov 18, 2024", "Completed", 1598000],
+  ["SO-2425", "Gabriel Torres", "Corolla Altis", "Nov 6, 2024", "Cancelled", 1213000],
+  ["SO-2424", "Rafael Villanueva", "Innova", "Oct 22, 2024", "Completed", 1398000],
+  ["SO-2423", "Carla Mendoza", "Yaris Cross", "Oct 14, 2024", "Completed", 1398000],
+  ["SO-2422", "Miguel Santos", "Wigo", "Oct 4, 2024", "Completed", 615000],
+  ["SO-2421", "Beatrice Lim", "Camry", "Sep 24, 2024", "Completed", 2677000],
+  ["SO-2420", "Gabriel Torres", "Veloz", "Sep 14, 2024", "Completed", 1198000],
+  ["SO-2419", "Jerome Navarro", "Hiace", "Aug 26, 2024", "Completed", 2398000],
+  ["SO-2418", "Hannah Aquino", "Corolla Cross", "Aug 15, 2024", "Completed", 1698000],
+  ["SO-2417", "Miguel Santos", "Raize", "Aug 5, 2024", "Completed", 818000],
+  ["SO-2416", "Rafael Villanueva", "Fortuner GR-S", "Jul 23, 2024", "Completed", 2650000],
+  ["SO-2415", "Carla Mendoza", "Avanza", "Jul 9, 2024", "Completed", 844000],
+  ["SO-2414", "Beatrice Lim", "GL Grandia", "Jun 25, 2024", "Completed", 2417000],
+  ["SO-2413", "Jerome Navarro", "Hilux", "Jun 14, 2024", "Completed", 1598000],
+  ["SO-2412", "Gabriel Torres", "Rush", "Jun 4, 2024", "Cancelled", 1118000],
+  ["SO-2411", "Hannah Aquino", "Vios", "May 21, 2024", "Completed", 898000],
+  ["SO-2410", "Miguel Santos", "Tamaraw", "May 8, 2024", "Completed", 937000],
+  ["SO-2409", "Rafael Villanueva", "Innova", "Apr 24, 2024", "Completed", 1398000],
+  ["SO-2408", "Carla Mendoza", "Raize", "Apr 12, 2024", "Completed", 818000],
+  ["SO-2407", "Beatrice Lim", "Corolla Cross", "Apr 3, 2024", "Completed", 1698000],
+  ["SO-2406", "Jerome Navarro", "Veloz", "Mar 22, 2024", "Completed", 1198000],
+  ["SO-2405", "Hannah Aquino", "Yaris Cross", "Mar 11, 2024", "Completed", 1398000],
+  ["SO-2404", "Gabriel Torres", "Wigo", "Feb 20, 2024", "Completed", 615000],
+  ["SO-2403", "Rafael Villanueva", "Avanza", "Feb 8, 2024", "Cancelled", 844000],
+  ["SO-2402", "Carla Mendoza", "Fortuner", "Jan 24, 2024", "Completed", 2298000],
+  ["SO-2401", "Miguel Santos", "Vios", "Jan 12, 2024", "Completed", 898000],
+];
+
+const historicalPurchaseCounts = historicalSales.reduce<Map<string, number>>(
+  (counts, [, customer]) => {
+    const key = customer.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts;
+  },
+  new Map(),
+);
+
 export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
   vehicles: customerLineup.map(([vehicle, type, year, price, status], index) => ({
     id: `v${index + 1}`,
@@ -119,6 +212,18 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       lastVisit: "Nov 22, 2026",
       purchases: "1 vehicle",
     },
+    ...historicalBuyers.map(([id, customer, contact, location, status, lastVisit]) => {
+      const count = historicalPurchaseCounts.get(customer.toLowerCase()) ?? 0;
+      return {
+        id,
+        customer,
+        contact,
+        location,
+        status,
+        lastVisit,
+        purchases: count ? `${count} vehicle${count > 1 ? "s" : ""}` : "None",
+      };
+    }),
   ],
   sales: [
     {
@@ -202,6 +307,15 @@ export const initialRows: Partial<Record<PageKey, DataRow[]>> = {
       status: "Completed",
       amount: formatMoney(1598000),
     },
+    ...historicalSales.map(([reference, customer, vehicle, date, status, amount], index) => ({
+      id: `s${index + 10}`,
+      reference,
+      customer,
+      vehicle,
+      date,
+      status,
+      amount: formatMoney(amount),
+    })),
   ],
   staff: [
     {
