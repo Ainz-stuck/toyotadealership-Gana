@@ -265,6 +265,14 @@ begin
 end;
 $$;
 
+-- 3. Ensure anonymous and signed-in sessions share the exact same 35-vehicle view & policy
+drop policy if exists "public can view published vehicles" on public.vehicles;
+create policy "public can view published vehicles"
+  on public.vehicles for select to anon, authenticated
+  using (published and status in ('Available', 'Reserved'));
+
+grant select on public.public_vehicles to anon, authenticated;
+
 -- Verification summary
 select
   count(*)::int as total_vehicles,

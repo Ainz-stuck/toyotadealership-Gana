@@ -495,6 +495,7 @@ test("SQL restore migration lineup and RLS invariants stay in sync with app conf
   assert.match(restoreSql, /create trigger sync_vehicle_to_units/);
   assert.match(restoreSql, /create index if not exists vehicles_model_lower_idx/);
   assert.match(restoreSql, /create unique index if not exists units_model_lower_key/);
+  assert.match(restoreSql, /grant select on public\.public_vehicles to anon, authenticated/);
 
   const rlsSql = readFileSync(
     new URL("../supabase/migrations/20261210_role_based_rls.sql", import.meta.url),
