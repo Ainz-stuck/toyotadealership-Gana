@@ -123,8 +123,6 @@ export function TopModelsCard({
   productSlice = {},
   onDrillProduct,
   onRollUpProduct,
-  title = "Top models by revenue",
-  subtitle = "Share of non-cancelled vehicle sales",
   onAction,
   actionLabel,
   className = "",
@@ -133,30 +131,23 @@ export function TopModelsCard({
   productSlice?: ProductSlice;
   onDrillProduct?: (next: ProductSlice) => void;
   onRollUpProduct?: () => void;
-  title?: string;
-  subtitle?: string;
   onAction?: () => void;
   actionLabel?: string;
   className?: string;
 }) {
   const rows = breakdown;
-
   const dynamicTitle = productSlice.model
     ? `Trims in ${productSlice.model}`
     : productSlice.category
       ? `Models in ${productSlice.category}`
-      : breakdown
-        ? "Sales by body type"
-        : title;
-  const dynamicSubtitle = breakdown
-    ? productSlice.vehicle
-      ? "Non-cancelled sales · filtered to selected trim"
-      : productSlice.model
-        ? "Non-cancelled sales · click a trim to filter"
-        : productSlice.category
-          ? "Non-cancelled sales · click a model line to drill down"
-          : "Non-cancelled sales · click a body type to drill into models"
-    : subtitle;
+      : "Sales by body type";
+  const dynamicSubtitle = productSlice.vehicle
+    ? "Non-cancelled sales · filtered to selected trim"
+    : productSlice.model
+      ? "Non-cancelled sales · click a trim to filter"
+      : productSlice.category
+        ? "Non-cancelled sales · click a model line to drill down"
+        : "Non-cancelled sales · click a body type to drill into models";
   const canRollUp = Boolean(
     onRollUpProduct &&
       (productSlice.category || productSlice.model || productSlice.vehicle),

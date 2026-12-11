@@ -27,7 +27,12 @@ export default function RecordDialog({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       config.fields.map((field) => {
-        const val = row?.[field.key] ?? field.options?.[0] ?? "";
+        // New records start required dates at today so staff only type a date when it differs.
+        const today =
+          !row && field.type === "date" && field.required !== false
+            ? new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+            : "";
+        const val = row?.[field.key] ?? field.options?.[0] ?? today;
         return [field.key, val === "—" ? "" : val];
       }),
     ),

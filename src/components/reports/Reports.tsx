@@ -269,8 +269,6 @@ export default function Reports({
               productSlice={productSlice}
               onDrillProduct={setProductSlice}
               onRollUpProduct={() => setProductSlice(rollUpProductSlice)}
-              title="Sales by model"
-              subtitle="Revenue share across non-cancelled deals"
               className="report-models"
             />
           </section>

@@ -87,6 +87,9 @@ begin
     reference text, customer_name text, customer_email text, vehicle_name text, sale_date date, status text, amount numeric
   )
   on conflict (reference) do nothing;
+
+  -- 3. Seed rows are not staff actions: remove the audit entries the triggers wrote in this transaction
+  delete from public.activity_log where actor_name = 'System' and created_at = now();
 end;
 $$;
 

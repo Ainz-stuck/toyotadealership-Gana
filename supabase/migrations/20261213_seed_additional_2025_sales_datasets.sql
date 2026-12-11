@@ -80,17 +80,25 @@ begin
   )
   on conflict (reference) do nothing;
 
-  -- 3. Advance last_visit for repeat buyers whose 2025 purchases are newer
+  -- 3. Advance last_visit for this seed's buyers to their latest sale on record (all years, all seeds)
   with latest_visits as (
-    select lower(customer_email) as email, max(sale_date) as max_date
-    from jsonb_to_recordset(sales_2025_extra) as d(customer_email text, sale_date date)
-    group by lower(customer_email)
+    select s.customer_id, max(s.sale_date) as max_date
+    from public.sales s
+    join public.customers c on c.id = s.customer_id
+    where lower(btrim(coalesce(c.email, ''))) in (
+      select lower(d.customer_email)
+      from jsonb_to_recordset(sales_2025_extra) as d(customer_email text)
+    )
+    group by s.customer_id
   )
   update public.customers c
-  set last_visit = greatest(coalesce(c.last_visit, lv.max_date), lv.max_date)
+  set last_visit = lv.max_date
   from latest_visits lv
-  where lower(btrim(coalesce(c.email, ''))) = lv.email
-    and c.last_visit is distinct from greatest(coalesce(c.last_visit, lv.max_date), lv.max_date);
+  where c.id = lv.customer_id
+    and (c.last_visit is null or c.last_visit < lv.max_date);
+
+  -- 4. Seed rows are not staff actions: remove the audit entries the triggers wrote in this transaction
+  delete from public.activity_log where actor_name = 'System' and created_at = now();
 end;
 $$;
 

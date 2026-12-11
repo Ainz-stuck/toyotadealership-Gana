@@ -590,4 +590,8 @@ test("3-year sales dataset covers 2024, 2025, and 2026 in demo seed and SQL migr
   }
   const saleDateField = pageConfig.sales?.fields.find((f) => f.key === "date");
   assert.notEqual(saleDateField?.required, false);
+  for (const sql of [sql2024, sql2025]) {
+    assert.match(sql, /delete from public\.activity_log where actor_name = 'System' and created_at = now\(\);/);
+  }
+  assert.match(sql2025, /select s\.customer_id, max\(s\.sale_date\) as max_date\s+from public\.sales s/);
 });

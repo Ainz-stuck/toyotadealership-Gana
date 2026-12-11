@@ -402,10 +402,7 @@ export default function AdminApp() {
     }
     for (const field of config.fields) {
       if (field.type !== "date") continue;
-      if (!formatted[field.key]) {
-        if (effectivePage === "sales") formatted.dateIso = "";
-        continue;
-      }
+      if (!formatted[field.key]) continue;
       const iso = toIso(formatted[field.key]);
       if (iso) {
         formatted[field.key] = new Date(`${iso}T00:00:00`).toLocaleDateString(
@@ -423,10 +420,7 @@ export default function AdminApp() {
         : {}),
       ...(config.statusKey ? { [config.statusKey]: status } : {}),
       ...(!editingRow && config.dateKey && !formatted[config.dateKey]
-        ? {
-            [config.dateKey]: now,
-            ...(effectivePage === "sales" ? { dateIso: toIso("today") ?? "" } : {}),
-          }
+        ? { [config.dateKey]: now }
         : {}),
     };
     const activityEntry = demoActivityEntry(
