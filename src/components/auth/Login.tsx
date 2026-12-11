@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import BrandLogo from "@/components/layout/BrandLogo";
 import {
   DEMO_ROLE_TITLES,
   DEPARTMENTS,
@@ -61,10 +62,7 @@ export default function Login({
             aria-labelledby="login-unavailable-title"
           >
             <div className="login-brand">
-              <span className="toyota-mark">T</span>
-              <span>
-                TOYOTA <small>DEALER MANAGEMENT SYSTEM</small>
-              </span>
+              <BrandLogo className="brand-logo-login" />
             </div>
             <div className="login-heading">
               <span className="eyebrow">Administrator access</span>
@@ -89,10 +87,7 @@ export default function Login({
           aria-labelledby="login-title"
         >
           <div className="login-brand">
-            <span className="toyota-mark">T</span>
-            <span>
-              TOYOTA <small>DEALER MANAGEMENT SYSTEM</small>
-            </span>
+            <BrandLogo className="brand-logo-login" />
           </div>
           <div className="login-heading">
             <span className="eyebrow">Administrator access</span>

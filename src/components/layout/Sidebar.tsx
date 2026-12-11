@@ -1,3 +1,4 @@
+import BrandLogo from "@/components/layout/BrandLogo";
 import NavigationIcon from "@/components/layout/NavigationIcon";
 import { navigation } from "@/lib/config/dealership-pages";
 import {
@@ -41,11 +42,7 @@ export default function Sidebar({
             onNavigate(defaultPageForDepartment(department));
           }}
         >
-          <span className="toyota-mark">T</span>
-          <span className="brand-name">
-            TOYOTA
-            <small>DEALER MANAGEMENT</small>
-          </span>
+          <BrandLogo className="brand-logo-sidebar" />
         </a>
         <nav className="side-navigation" aria-label="Main navigation">
           {navigation.map((group) => {
