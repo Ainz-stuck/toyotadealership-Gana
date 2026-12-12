@@ -6,47 +6,47 @@ export default function BrandLogo({ className = "" }: { className?: string }) {
       role="img"
       aria-label="Toyota — Global Agri-Food, Hardware & Automotive Group (GANA)"
     >
-      <rect x="26" y="8" width="308" height="10" fill="#eb0a1e" />
+      <rect x="20" y="8" width="320" height="10" fill="#eb0a1e" />
       <text
         x="180"
-        y="84"
+        y="78"
         textAnchor="middle"
         fill="#eb0a1e"
-        fontSize="74"
+        fontSize="64"
         fontWeight="900"
-        letterSpacing="2"
+        letterSpacing="1.5"
         fontFamily="var(--font-geist-sans), 'Arial Black', system-ui, sans-serif"
       >
         TOYOTA
       </text>
       <rect
-        x="26"
-        y="98"
-        width="308"
+        x="20"
+        y="94"
+        width="320"
         height="1.6"
         fill="currentColor"
         opacity="0.82"
       />
       <text
         x="180"
-        y="121"
+        y="116"
         textAnchor="middle"
         fill="currentColor"
-        fontSize="14.2"
+        fontSize="12.4"
         fontWeight="800"
-        letterSpacing="1.15"
+        letterSpacing="0.85"
         fontFamily="var(--font-geist-sans), system-ui, sans-serif"
       >
         GLOBAL AGRI-FOOD, HARDWARE &amp;
       </text>
       <text
         x="180"
-        y="142"
+        y="135"
         textAnchor="middle"
         fill="currentColor"
-        fontSize="14.2"
+        fontSize="12.4"
         fontWeight="800"
-        letterSpacing="1.15"
+        letterSpacing="0.85"
         fontFamily="var(--font-geist-sans), system-ui, sans-serif"
       >
         AUTOMOTIVE GROUP (GANA)
